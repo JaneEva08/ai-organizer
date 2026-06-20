@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
-  <title>Мой Ассистент</title>
+  <title>AI Органайзер</title>
   <style>
     /* ── СБРОС ───────────────────────────────────────────────────────────── */
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1115,8 +1115,8 @@
   <!-- ── ШАПКА ──────────────────────────────────────────────────────────── -->
   <div id="header">
     <div id="header-left">
-      <span id="app-logo">🧠</span>
-      <span id="app-title">МОЙ АССИСТЕНТ</span>
+      <span id="app-logo">🗓️</span>
+      <span id="app-title">AI Органайзер</span>
     </div>
     <div id="header-right">
       <button id="settings-btn" class="header-btn">⚙️ Настройки</button>
@@ -1319,7 +1319,7 @@
     <div id="right-col">
 
       <div id="agent-tabs">
-        <span id="chat-title">🧠 Ассистент</span>
+        <span id="chat-title">🧠 AI-ассистент</span>
         <button id="agent-settings-btn" title="Настройки агента (модель, API, лимиты)">⚙️ API</button>
         <button id="clear-chat-btn" title="Очистить историю чата">🗑 Очистить</button>
         <button class="help-btn" data-help="chat" title="Пояснения по чату и API">?</button>
@@ -2082,7 +2082,7 @@ function renderChatHistory() {
     greet.innerHTML = `
       <div class="msg-avatar">${ASSISTANT_ICON}</div>
       <div class="msg-col">
-        <div class="msg-bubble">Привет! Я твой личный ассистент. Чем могу помочь? 🙂</div>
+        <div class="msg-bubble">Привет! Я твой AI-ассистент в органайзере. Помогу с задачами, напоминаниями и «Помодоро». Чем могу помочь? 🙂</div>
       </div>
     `
     historyEl.appendChild(greet)
