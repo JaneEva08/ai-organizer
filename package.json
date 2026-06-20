@@ -1,0 +1,92 @@
+{
+  "name": "ai-organizer",
+  "version": "0.1.0",
+  "description": "Личный органайзер с AI-ассистентом на базе Electron",
+  "main": "src/main/index.js",
+  "author": "Evgeniya",
+  "homepage": "https://github.com/your-username/ai-organizer",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build:icons": "node scripts/build-icons.mjs",
+    "build:win": "npm run build:icons && electron-builder --win",
+    "build:win:portable": "npm run build:icons && electron-builder --win portable",
+    "build:win:dir": "npm run build:icons && electron-builder --win dir",
+    "build": "npm run build:win"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.1",
+    "dotenv": "^16.6.1",
+    "openai": "^6.44.0"
+  },
+  "devDependencies": {
+    "electron": "^42.4.1",
+    "electron-builder": "^26.15.3",
+    "playwright": "^1.60.0",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.35.2"
+  },
+  "build": {
+    "appId": "ru.evgeniya.ai-organizer",
+    "productName": "AI Органайзер",
+    "copyright": "Copyright © 2026 Evgeniya",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/icons",
+        "to": "assets/icons",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "assets/sounds",
+        "to": "assets/sounds",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "signtoolOptions": {
+        "sign": false
+      },
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Органайзер",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-Portable.${ext}"
+    }
+  }
+}

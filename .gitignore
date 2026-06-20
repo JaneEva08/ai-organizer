@@ -1,0 +1,13 @@
+﻿node_modules/
+.env
+data/
+dist/
+.DS_Store
+*.log
+ai-organizer-data/
+История_Работа_*.md
+test-portable/
+test-results/
+.verify-shots/
+*.blockmap
+

@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>API · Модели · Лимиты</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px; overflow: hidden; user-select: none;
+      border-radius: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100vh;
+    }
+    body.dark {
+      background: #1e1e2e; color: #cdd6f4;
+      --bg-card: #2a2a3e; --bg-hover: #313244; --border: #45475a;
+      --accent: #cba6f7; --text-muted: #6c7086; --red: #f38ba8; --green: #a6e3a1;
+    }
+    body.light {
+      background: #eff1f5; color: #4c4f69;
+      --bg-card: #ffffff; --bg-hover: #e6e9ef; --border: #ccd0da;
+      --accent: #8839ef; --text-muted: #9ca0b0; --red: #d20f39; --green: #40a02b;
+    }
+
+    #header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 12px 8px; border-bottom: 1px solid var(--border);
+      background: var(--bg-card); border-radius: 12px 12px 0 0;
+      -webkit-app-region: drag; flex-shrink: 0;
+    }
+    #header-title { font-weight: 700; font-size: 13px; flex: 1; }
+    .hdr-btn {
+      -webkit-app-region: no-drag;
+      width: 22px; height: 22px; border: none; border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-muted);
+      cursor: pointer; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .hdr-btn:hover { background: var(--border); color: inherit; }
+
+    /* ── КНОПКА ПОМОЩИ ─────────────────────────────────────────────────────── */
+    .help-btn {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px; font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.55;
+      transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+      -webkit-app-region: no-drag;
+      padding: 0; line-height: 1;
+    }
+    .help-btn:hover { opacity: 1; background: var(--bg-hover); color: inherit; border-color: var(--accent); }
+
+    .help-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.35);
+      z-index: 2000;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .help-overlay.open { display: flex; }
+    .help-modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 380px; width: 100%;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.4);
+      display: flex; flex-direction: column;
+      max-height: calc(100vh - 40px);
+    }
+    .help-modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .help-modal-title { font-weight: 700; font-size: 13px; }
+    .help-modal-close {
+      width: 24px; height: 24px; border: none; border-radius: 6px;
+      background: transparent; color: var(--text-muted);
+      font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .help-modal-close:hover { background: var(--bg-hover); color: inherit; }
+    .help-modal-body {
+      padding: 12px 14px;
+      overflow-y: auto;
+    }
+    .help-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .help-list li { font-size: 12px; line-height: 1.5; }
+    .help-list li strong { color: var(--accent); font-weight: 600; }
+    .help-note {
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+      background: color-mix(in srgb, var(--blue) 10%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--border));
+      font-size: 11px; color: var(--blue); line-height: 1.4;
+    }
+
+    #body {
+      flex: 1; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .section {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .section-title {
+      font-size: 11px; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.6px;
+      padding-bottom: 4px; border-bottom: 1px solid var(--border);
+    }
+    .row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .row label {
+      flex: 0 0 130px; font-size: 12px;
+    }
+    .row .ctrl {
+      flex: 1;
+      padding: 5px 8px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg-hover);
+      color: inherit; font-size: 12px; font-family: inherit;
+      outline: none;
+    }
+    .row .ctrl:focus { border-color: var(--accent); }
+    select.ctrl { cursor: pointer; }
+    input[type="range"].ctrl { padding: 0; }
+    input[type="number"].ctrl { text-align: center; }
+
+    .row .small-btn {
+      -webkit-app-region: no-drag;
+      padding: 5px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 11px; cursor: pointer;
+      font-family: inherit;
+    }
+    .row .small-btn:hover { background: var(--bg-hover); color: inherit; }
+    .row .small-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Список профилей */
+    .profile-list {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .profile-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      cursor: pointer;
+    }
+    .profile-row:hover { background: var(--bg-hover); }
+    .profile-row.default { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .profile-info {
+      flex: 1; display: flex; flex-direction: column; gap: 1px;
+      overflow: hidden;
+    }
+    .profile-name {
+      font-weight: 600; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .profile-model {
+      font-size: 11px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .profile-actions {
+      display: flex; align-items: center; gap: 4px;
+      flex-shrink: 0;
+    }
+    .profile-actions button {
+      width: 24px; height: 24px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg-hover);
+      color: var(--text-muted); font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+.profile-actions button:hover { background: var(--border); color: inherit; }
+    .profile-actions .btn-del:hover { color: var(--red); border-color: var(--red); }
+    .profile-actions input[type="radio"] {
+      width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent);
+    }
+    .profile-empty {
+      text-align: center; padding: 14px; font-size: 12px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border); border-radius: 8px;
+    }
+
+    .test-result {
+      font-size: 11px; padding: 6px 8px; border-radius: 6px;
+      display: none;
+    }
+    .test-result.ok {
+      display: block; background: color-mix(in srgb, var(--green) 15%, var(--bg-card));
+      color: var(--green);
+    }
+    .test-result.err {
+      display: block; background: color-mix(in srgb, var(--red) 15%, var(--bg-card));
+      color: var(--red);
+    }
+    .test-result.warn {
+      display: block; background: color-mix(in srgb, var(--yellow) 15%, var(--bg-card));
+      color: var(--yellow);
+    }
+
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; padding: 4px 0;
+    }
+    .checkbox-row input { cursor: pointer; }
+
+    #footer {
+      padding: 10px 14px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; justify-content: flex-end;
+      flex-shrink: 0; background: var(--bg-card);
+      border-radius: 0 0 12px 12px;
+    }
+    .footer-btn {
+      -webkit-app-region: no-drag;
+      padding: 7px 16px; border-radius: 7px;
+      border: none; font-size: 12px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn-cancel { background: var(--bg-hover); color: inherit; border: 1px solid var(--border); }
+    .btn-cancel:hover { background: var(--border); }
+    .btn-save   { background: var(--accent); color: #1e1e2e; }
+    .btn-save:hover { opacity: 0.85; }
+    .btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Оверлеи */
+    .overlay {
+      display: none;
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.5);
+      border-radius: 12px;
+      align-items: center; justify-content: center;
+      padding: 20px; z-index: 100;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px;
+      width: 100%; max-width: 360px;
+      display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .modal h3 { font-size: 13px; }
+    .modal-row {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .modal-row label {
+      font-size: 11px; color: var(--text-muted);
+    }
+    .modal-row input, .modal-row .input-like {
+      padding: 6px 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg-hover);
+      color: inherit; font-size: 12px; font-family: inherit; outline: none;
+    }
+    .modal-row input:focus { border-color: var(--accent); }
+    .modal-row input[type="password"] { font-family: 'Consolas', monospace; }
+
+    /* Автокомплит модели */
+    .autocomplete-wrap { position: relative; }
+    .autocomplete-list {
+      position: absolute; top: 100%; left: 0; right: 0;
+      max-height: 160px; overflow-y: auto;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 6px; margin-top: 2px; z-index: 10;
+      display: none; flex-direction: column;
+    }
+    .autocomplete-list.open { display: flex; }
+    .autocomplete-item {
+      padding: 5px 8px; font-size: 12px; cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover { background: var(--bg-hover); }
+    .autocomplete-item small {
+      display: block; font-size: 10px; color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex; gap: 6px; justify-content: flex-end;
+      margin-top: 4px;
+    }
+    .modal-actions .footer-btn {
+      padding: 6px 12px; font-size: 11px;
+    }
+
+    .hint {
+      font-size: 11px; color: var(--text-muted); line-height: 1.4;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body class="dark">
+
+<div id="header">
+  <span>🤖</span>
+  <span id="header-title">⚙️ API · Модели · Лимиты</span>
+  <div style="display:flex;align-items:center;gap:6px;">
+    <button class="help-btn" data-help="api" title="Пояснения по настройкам API">?</button>
+    <button class="hdr-btn" id="close-btn">✕</button>
+  </div>
+</div>
+
+<div id="body">
+
+  <!-- Профили -->
+  <div class="section">
+    <div class="section-title">Профили подключения</div>
+    <div id="profile-list" class="profile-list"></div>
+    <div class="row" style="margin-top: 4px;">
+      <label></label>
+      <button id="add-profile-btn" class="small-btn" style="flex:1;">➕ Добавить профиль</button>
+    </div>
+    <div id="active-hint" class="hint" style="margin-top: 2px;"></div>
+  </div>
+
+  <!-- Лимиты -->
+  <div class="section">
+    <div class="section-title">Ответ и история</div>
+    <div class="row">
+      <label for="max-tokens">Длина ответа:</label>
+      <input id="max-tokens" class="ctrl" type="number" min="64" max="8192" step="64">
+      <span style="font-size: 11px; color: var(--text-muted);">токенов</span>
+    </div>
+    <div class="row">
+      <label for="history-limit">История:</label>
+      <input id="history-limit" class="ctrl" type="number" min="1" max="200">
+      <span style="font-size: 11px; color: var(--text-muted);">сообщений</span>
+    </div>
+    <div class="row">
+      <label for="max-input">Лимит ввода:</label>
+      <input id="max-input" class="ctrl" type="number" min="100" max="32000" step="100">
+      <span style="font-size: 11px; color: var(--text-muted);">символов</span>
+    </div>
+    <div class="row">
+      <label for="temperature">Креативность:</label>
+      <input id="temperature" class="ctrl" type="range" min="0" max="1" step="0.05">
+      <span id="temp-val" style="font-size: 11px; color: var(--text-muted); min-width: 28px;">0.7</span>
+    </div>
+    <div class="row">
+      <label></label>
+      <span style="font-size: 11px; color: var(--text-muted);">0 = точные ответы · 1 = свободнее и разнообразнее</span>
+    </div>
+  </div>
+
+  <!-- Отображение -->
+  <div class="section">
+    <div class="section-title">Отображение</div>
+    <label class="checkbox-row">
+      <input id="show-model" type="checkbox">
+      Показывать профиль в строке состояния чата
+    </label>
+  </div>
+
+</div>
+
+<div id="footer">
+  <button class="footer-btn btn-cancel" id="cancel-btn">Отмена</button>
+  <button class="footer-btn btn-save"   id="save-btn">💾 Сохранить</button>
+</div>
+
+<!-- Модал профиля -->
+<div id="profile-overlay" class="overlay">
+  <div class="modal">
+    <h3 id="profile-modal-title">Профиль</h3>
+    <div class="modal-row">
+      <label for="pm-name">Имя профиля</label>
+      <input id="pm-name" type="text" placeholder="например, Claude (OpenRouter)">
+    </div>
+    <div class="modal-row">
+      <label for="pm-url">Base URL</label>
+      <input id="pm-url" type="text" placeholder="https://api.example.com/v1">
+    </div>
+    <div class="modal-row">
+      <label for="pm-model">Модель</label>
+      <div class="autocomplete-wrap">
+        <input id="pm-model" type="text" placeholder="начни вводить, например claude-sonnet-4-6" autocomplete="off">
+        <div id="pm-suggestions" class="autocomplete-list"></div>
+      </div>
+    </div>
+    <div class="modal-row">
+      <label for="pm-token">Токен</label>
+      <input id="pm-token" type="password" placeholder="sk-… (пусто = не менять)">
+    </div>
+    <div id="pm-token-hint" class="hint"></div>
+    <div id="pm-test-result" class="test-result"></div>
+    <div class="modal-actions">
+      <button class="footer-btn btn-cancel" id="pm-cancel">Отмена</button>
+      <button class="footer-btn btn-save"   id="pm-test"  >🔌 Тест</button>
+      <button class="footer-btn btn-save"   id="pm-apply" >Применить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модал подтверждения удаления -->
+<div id="delete-overlay" class="overlay">
+  <div class="modal">
+    <h3>Удалить профиль?</h3>
+    <div id="delete-text" class="hint"></div>
+    <div class="modal-actions">
+      <button class="footer-btn btn-cancel" id="delete-cancel">Отмена</button>
+      <button class="footer-btn btn-save"   id="delete-ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron')
+
+// Тема
+;(function(){
+  try { const t = JSON.parse(localStorage.getItem('panel_assistant_v1')||'{}').theme; if(t) document.body.className=t } catch(e){}
+})()
+
+let settings = null
+// Локальная правка профилей
+let draft = { providers: {} }
+// Текущий редактируемый профиль (null = новый)
+let modalProviderId = null
+// ID профиля на удаление
+let deleteProviderId = null
+
+// Популярные модели для автокомплита
+const MODEL_SUGGESTIONS = [
+  { id: 'claude-sonnet-4-6',  label: 'Claude Sonnet 4.6',     family: 'anthropic' },
+  { id: 'claude-opus-4-8',    label: 'Claude Opus 4.8',       family: 'anthropic' },
+  { id: 'claude-sonnet-4-5',  label: 'Claude Sonnet 4.5',     family: 'anthropic' },
+  { id: 'claude-haiku-4-5',   label: 'Claude Haiku 4.5',      family: 'anthropic' },
+  { id: 'gpt-4o',             label: 'GPT-4o',                family: 'openai' },
+  { id: 'gpt-4o-mini',        label: 'GPT-4o mini',           family: 'openai' },
+  { id: 'gpt-4-turbo',        label: 'GPT-4 Turbo',           family: 'openai' },
+  { id: 'gpt-4',              label: 'GPT-4',                 family: 'openai' },
+  { id: 'gpt-3.5-turbo',      label: 'GPT-3.5 Turbo',         family: 'openai' },
+  { id: 'gpt-5',              label: 'GPT-5',                 family: 'openai' },
+  { id: 'gpt-5.5',            label: 'GPT-5.5',               family: 'openai' },
+  { id: 'o3',                 label: 'o3',                    family: 'openai' },
+  { id: 'o4-mini',            label: 'o4-mini',               family: 'openai' },
+  { id: 'chatgpt-4o-latest',  label: 'ChatGPT-4o latest',     family: 'openai' },
+]
+
+function modelFamily(model) {
+  const m = (model || '').toLowerCase()
+  if (m.startsWith('claude-')) return 'anthropic'
+  return 'openai'
+}
+
+function uid() {
+  return 'p_' + Math.random().toString(36).slice(2, 9)
+}
+
+function maskTail(t) {
+  if (!t || t.length < 8) return ''
+  return '•••' + t.slice(-4)
+}
+
+// Первую модель профиля считаем основной
+function profileModel(p) {
+  if (Array.isArray(p.models) && p.models[0]) return p.models[0]
+  return ''
+}
+
+// ── Рендер списка профилей ─────────────────────────────────────────────────
+function renderProfiles() {
+  const list = document.getElementById('profile-list')
+  const ids = Object.keys(draft.providers)
+  if (!ids.length) {
+    list.innerHTML = '<div class="profile-empty">Нет профилей.<br>Нажми «➕ Добавить профиль» ниже.</div>'
+    updateActiveHint()
+    return
+  }
+  list.innerHTML = ''
+  for (const id of ids) {
+    list.appendChild(renderProfileRow(id, draft.providers[id]))
+  }
+  updateActiveHint()
+}
+
+function renderProfileRow(id, p) {
+  const row = document.createElement('div')
+  row.className = 'profile-row' + (p.default ? ' default' : '')
+  row.dataset.id = id
+
+  const info = document.createElement('div')
+  info.className = 'profile-info'
+  const name = document.createElement('div')
+  name.className = 'profile-name'
+  name.textContent = (p.name || '(без имени)')
+  const model = document.createElement('div')
+  model.className = 'profile-model'
+  const m = profileModel(p)
+  model.textContent = (m ? '— ' + m : '— модель не задана')
+  info.appendChild(name)
+  info.appendChild(model)
+
+  const actions = document.createElement('div')
+  actions.className = 'profile-actions'
+  actions.addEventListener('click', e => e.stopPropagation())
+
+  // Радио-переключатель активного профиля
+  const radio = document.createElement('input')
+  radio.type = 'radio'
+  radio.name = 'active-profile'
+  radio.checked = !!p.default
+  radio.title = 'Сделать активным'
+  radio.addEventListener('click', e => {
+    e.stopPropagation()
+    for (const [pid, pp] of Object.entries(draft.providers)) {
+      pp.default = (pid === id)
+    }
+    renderProfiles()
+  })
+  actions.appendChild(radio)
+
+  const btnEdit = document.createElement('button')
+  btnEdit.textContent = '✏️'
+  btnEdit.title = 'Изменить'
+  btnEdit.addEventListener('click', () => openProfileModal(id))
+  actions.appendChild(btnEdit)
+
+  const btnDel = document.createElement('button')
+  btnDel.className = 'btn-del'
+  btnDel.textContent = '🗑'
+  btnDel.title = 'Удалить'
+  btnDel.addEventListener('click', () => openDeleteModal(id))
+  actions.appendChild(btnDel)
+
+  row.appendChild(info)
+  row.appendChild(actions)
+
+  // Клик по строке тоже открывает редактирование
+  row.addEventListener('click', () => openProfileModal(id))
+  return row
+}
+
+function updateActiveHint() {
+  const hint = document.getElementById('active-hint')
+  const def = Object.entries(draft.providers).find(([,p]) => p.default)
+  if (!def) {
+    hint.textContent = '⚪ Добавь и настрой хотя бы один профиль.'
+    return
+  }
+  const [id, p] = def
+  const m = profileModel(p)
+  hint.textContent = 'Активный профиль: [' + (p.name || id) + '] ' + (m ? '— ' + m : '')
+}
+
+// ── Модал профиля ──────────────────────────────────────────────────────────
+function openProfileModal(id) {
+  modalProviderId = id || null
+  const isNew = !id
+  const p = isNew ? null : draft.providers[id]
+  document.getElementById('profile-modal-title').textContent = isNew ? 'Новый профиль' : 'Редактировать профиль'
+  document.getElementById('pm-name').value = p ? (p.name || '') : ''
+  document.getElementById('pm-url').value  = p ? (p.baseUrl || '') : ''
+  document.getElementById('pm-model').value = p ? profileModel(p) : ''
+  document.getElementById('pm-token').value = ''
+  document.getElementById('pm-token-hint').textContent = (p && p.hasToken)
+    ? 'Сохранён: ' + (p.tokenMasked || maskTail(p.authToken)) + ' · введи новый, чтобы заменить'
+    : ''
+  document.getElementById('pm-test-result').className = 'test-result'
+  document.getElementById('pm-test-result').textContent = ''
+  hideSuggestions()
+  profileSnapshot = isNew ? null : JSON.parse(JSON.stringify(p))
+  document.getElementById('profile-overlay').classList.add('open')
+  setTimeout(() => document.getElementById('pm-name').focus(), 50)
+}
+
+// Snapshot редактируемого профиля для отмены изменений
+let profileSnapshot = null
+
+async function closeProfileModal() {
+  if (currentTestPromise) {
+    await ipcRenderer.invoke('agent:cancel-test')
+    currentTestPromise = null
+    resetTestButton()
+    resetTestResult()
+  }
+  document.getElementById('profile-overlay').classList.remove('open')
+  modalProviderId = null
+  profileSnapshot = null
+}
+
+function looksLikeToken(s) {
+  return /^sk-[a-zA-Z0-9_-]{10,}$/.test(s) || /^[a-zA-Z0-9_-]{32,}$/.test(s)
+}
+
+async function applyProfileModal() {
+  const name = document.getElementById('pm-name').value.trim()
+  const url  = document.getElementById('pm-url').value.trim()
+  const model = document.getElementById('pm-model').value.trim()
+  const token = document.getElementById('pm-token').value
+  const box = document.getElementById('pm-test-result')
+  function showErr(msg, focusId) {
+    box.className = 'test-result err'
+    box.textContent = '❌ ' + msg
+    if (focusId) setTimeout(() => document.getElementById(focusId).focus(), 0)
+  }
+  if (!name) { showErr('Введи имя профиля', 'pm-name'); return }
+  if (!url)  { showErr('Введи Base URL', 'pm-url'); return }
+  if (!model){ showErr('Введи модель', 'pm-model'); return }
+  if (looksLikeToken(model)) { showErr('В поле «Модель» введён похожий на токен текст. Ключ нужно вставить в поле «Токен». Переключи фокус на поле «Токен».', 'pm-token'); return }
+
+  const id = modalProviderId || uid()
+  const cur = draft.providers[id] || {}
+  const hasSavedToken = !!(cur.hasToken)
+  const finalToken = token.trim() ? token.trim() : (cur.authToken || '')
+  if (!finalToken && !hasSavedToken) { showErr('Введи токен', 'pm-token'); return }
+  if (finalToken && looksLikeToken(finalToken) && !finalToken.startsWith('sk-') && !finalToken.startsWith('Bearer ')) {
+    // не блокируем, но можно добавить предупреждение позже
+  }
+
+  // Разрешаем ввести несколько моделей через запятую
+  const modelList = model
+    .split(/[,;]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+
+  const wasDefault = cur.default
+  // Если поле токена оставлено пустым, но токен был сохранён ранее,
+  // сохраняем hasToken=true и пустой authToken. agent:save-settings в main
+  // заменит пустой токен на существующий из настроек.
+  draft.providers[id] = {
+    name,
+    baseUrl: url,
+    authToken: finalToken,
+    hasToken: !!finalToken || hasSavedToken,
+    tokenMasked: finalToken ? maskTail(finalToken) : (cur.tokenMasked || ''),
+    models: modelList,
+    families: [modelFamily(modelList[0] || '')],
+    default: wasDefault || true, // сохраняем активность; для нового — активный
+  }
+
+  // Ровно один default
+  let sawDef = false
+  for (const [pid, pp] of Object.entries(draft.providers)) {
+    if (pp.default) {
+      if (sawDef) pp.default = false
+      else sawDef = true
+    }
+  }
+  if (!sawDef) draft.providers[id].default = true
+
+  // Сохраняем сразу: модель активного профиля должна примениться без лишнего клика
+  if (currentTestPromise) {
+    await ipcRenderer.invoke('agent:cancel-test')
+    currentTestPromise = null
+    resetTestButton()
+    resetTestResult()
+  }
+  const ok = await saveDraftSettings()
+  if (ok) {
+    closeProfileModal()
+    renderProfiles()
+    updateActiveHint()
+  } else {
+    showErr('Не удалось сохранить изменения', null)
+  }
+}
+
+async function saveDraftSettings() {
+  const ids = Object.keys(draft.providers)
+  if (!ids.length) return false
+  const providers = {}
+  for (const [id, p] of Object.entries(draft.providers)) {
+    providers[id] = {
+      name:      p.name || '',
+      baseUrl:   p.baseUrl || '',
+      authToken: p.authToken || '',
+      models:    Array.isArray(p.models) ? p.models : [],
+      default:   !!p.default,
+    }
+  }
+  const patch = {
+    providers,
+    maxTokens:       parseInt(document.getElementById('max-tokens').value) || 4000,
+    historyLimit:    parseInt(document.getElementById('history-limit').value) || 20,
+    maxInputChars:   parseInt(document.getElementById('max-input').value) || 4000,
+    temperature:     Number(document.getElementById('temperature').value),
+    showModelInChat: document.getElementById('show-model').checked,
+  }
+  const r = await ipcRenderer.invoke('agent:save-settings', patch)
+  if (!r.ok) return false
+  localStorage.setItem('agent_max_input_chars', String(patch.maxInputChars))
+  localStorage.setItem('agent_show_model', patch.showModelInChat ? '1' : '0')
+  settings = await ipcRenderer.invoke('agent:get-settings')
+  await loadFromSettings()
+  return true
+}
+
+// ── Автокомплит модели ─────────────────────────────────────────────────────
+const pmModelInput = document.getElementById('pm-model')
+const pmSuggestions = document.getElementById('pm-suggestions')
+
+pmModelInput.addEventListener('input', () => {
+  const v = pmModelInput.value.trim().toLowerCase()
+  if (!v) { hideSuggestions(); return }
+  const matches = MODEL_SUGGESTIONS.filter(s =>
+    s.id.toLowerCase().includes(v) ||
+    s.label.toLowerCase().includes(v)
+  ).slice(0, 8)
+  renderSuggestions(matches)
+})
+pmModelInput.addEventListener('focus', () => {
+  const v = pmModelInput.value.trim().toLowerCase()
+  if (!v) { hideSuggestions(); return }
+  const matches = MODEL_SUGGESTIONS.filter(s =>
+    s.id.toLowerCase().includes(v) ||
+    s.label.toLowerCase().includes(v)
+  ).slice(0, 8)
+  renderSuggestions(matches)
+})
+pmModelInput.addEventListener('blur', () => {
+  // небольшая задержка, чтобы клик по suggestion успел сработать
+  setTimeout(hideSuggestions, 150)
+})
+pmModelInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') hideSuggestions()
+})
+
+function renderSuggestions(matches) {
+  pmSuggestions.innerHTML = ''
+  if (!matches.length) { hideSuggestions(); return }
+  for (const m of matches) {
+    const item = document.createElement('div')
+    item.className = 'autocomplete-item'
+    item.innerHTML = '<b>' + escapeHtml(m.id) + '</b><small>' + escapeHtml(m.label) + '</small>'
+    item.addEventListener('mousedown', e => {
+      e.preventDefault()
+      pmModelInput.value = m.id
+      hideSuggestions()
+    })
+    pmSuggestions.appendChild(item)
+  }
+  pmSuggestions.classList.add('open')
+}
+function hideSuggestions() {
+  pmSuggestions.classList.remove('open')
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+}
+
+let currentTestPromise = null
+
+function resetTestButton() {
+  const btn = document.getElementById('pm-test')
+  btn.disabled = false
+  btn.textContent = '🔌 Тест'
+}
+
+function setTestRunning() {
+  const btn = document.getElementById('pm-test')
+  btn.disabled = true
+  btn.textContent = '⏳ Проверяю…'
+}
+
+function resetTestResult() {
+  const box = document.getElementById('pm-test-result')
+  box.className = 'test-result'
+  box.textContent = ''
+}
+
+// ── Тест соединения в модале ───────────────────────────────────────────────
+document.getElementById('pm-test').addEventListener('click', async () => {
+  if (currentTestPromise) {
+    await ipcRenderer.invoke('agent:cancel-test')
+    currentTestPromise = null
+    resetTestButton()
+  }
+  const box = document.getElementById('pm-test-result')
+  setTestRunning()
+  box.className = 'test-result'; box.textContent = ''
+  currentTestPromise = runTestConnection()
+  try {
+    await currentTestPromise
+  } finally {
+    currentTestPromise = null
+    resetTestButton()
+  }
+})
+
+async function runTestConnection() {
+  const btn = document.getElementById('pm-test')
+  const box = document.getElementById('pm-test-result')
+  try {
+    const name  = document.getElementById('pm-name').value.trim()
+    const url   = document.getElementById('pm-url').value.trim()
+    const model = document.getElementById('pm-model').value.trim()
+    const token = document.getElementById('pm-token').value
+    if (!url || !model) {
+      box.className = 'test-result err'; box.textContent = '❌ Заполни URL и модель'
+      return
+    }
+    if (looksLikeToken(model)) {
+      box.className = 'test-result err'
+      box.textContent = '❌ В поле «Модель» похоже на токен. Ключ нужно вставить в поле «Токен».'
+      return
+    }
+    const cur = modalProviderId ? draft.providers[modalProviderId] : null
+    const hasSavedToken = !!(cur?.hasToken)
+    const finalToken = token.trim() ? token.trim() : (cur?.authToken || '')
+    if (!finalToken && !hasSavedToken) {
+      box.className = 'test-result err'; box.textContent = '❌ Введи токен'
+      return
+    }
+    const testPatch = {
+      providerId: modalProviderId || '_new',
+      model,
+      baseUrl: url,
+    }
+    if (finalToken) testPatch.authToken = finalToken
+    else if (hasSavedToken) testPatch.authToken = '_unchanged_'
+    const r = await ipcRenderer.invoke('agent:test-connection', testPatch)
+    if (r.ok) {
+      if (!r.reply || !r.reply.trim()) {
+        box.className = 'test-result warn'
+        box.textContent = `⚠️ Соединение есть · ${r.model} · ${r.latencyMs} мс, но ответ пустой. Проверь модель и Base URL.`
+      } else {
+        box.className = 'test-result ok'
+        box.textContent = `✅ OK · ${r.model} · ${r.latencyMs} мс · «${r.reply}»`
+      }
+    } else {
+      if (r.aborted) {
+        box.className = 'test-result'
+        box.textContent = ''
+      } else {
+        box.className = 'test-result err'; box.textContent = `❌ ${r.error}`
+      }
+    }
+  } catch (e) {
+    box.className = 'test-result err'; box.textContent = `❌ ${e.message}`
+  } finally {
+    btn.disabled = false; btn.textContent = '🔌 Тест'
+  }
+}
+
+// ── Модал удаления ─────────────────────────────────────────────────────────
+function openDeleteModal(id) {
+  deleteProviderId = id
+  const p = draft.providers[id]
+  const m = profileModel(p)
+  document.getElementById('delete-text').textContent =
+    'Профиль «' + (p.name || id) + (m ? ' — ' + m : '') + '» будет удалён.'
+  document.getElementById('delete-overlay').classList.add('open')
+}
+function closeDeleteModal() {
+  document.getElementById('delete-overlay').classList.remove('open')
+  deleteProviderId = null
+}
+document.getElementById('delete-cancel').addEventListener('click', closeDeleteModal)
+document.getElementById('delete-ok').addEventListener('click', () => {
+  if (deleteProviderId && draft.providers[deleteProviderId]) {
+    delete draft.providers[deleteProviderId]
+    // назначим default первому оставшемуся
+    const ids = Object.keys(draft.providers)
+    if (ids.length) draft.providers[ids[0]].default = true
+    renderProfiles()
+    updateActiveHint()
+  }
+  closeDeleteModal()
+})
+
+// ── CRUD кнопки ────────────────────────────────────────────────────────────
+document.getElementById('add-profile-btn').addEventListener('click', () => openProfileModal(null))
+async function cancelProfileModal() {
+  if (currentTestPromise) {
+    await ipcRenderer.invoke('agent:cancel-test')
+    currentTestPromise = null
+    resetTestButton()
+    resetTestResult()
+  }
+  if (profileSnapshot && modalProviderId && draft.providers[modalProviderId]) {
+    draft.providers[modalProviderId] = JSON.parse(JSON.stringify(profileSnapshot))
+  }
+  closeProfileModal()
+}
+
+document.getElementById('pm-cancel').addEventListener('click', cancelProfileModal)
+document.getElementById('pm-apply').addEventListener('click', applyProfileModal)
+// Закрытие модального окна профиля только по кнопке Отмена или Esc,
+// чтобы случайный клик вне окна не сбрасывал введённые данные.
+document.getElementById('profile-overlay').addEventListener('click', e => {
+  // не закрываем по клику на оверлей
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('profile-overlay').classList.contains('open')) {
+    cancelProfileModal()
+  }
+})
+
+// ── Сохранить ──────────────────────────────────────────────────────────────
+document.getElementById('save-btn').addEventListener('click', async () => {
+  const ids = Object.keys(draft.providers)
+  if (!ids.length) { alert('Добавь хотя бы один профиль'); return }
+
+  const ok = await saveDraftSettings()
+  if (ok) {
+    const saveBtn = document.getElementById('save-btn')
+    const orig = saveBtn.textContent
+    saveBtn.textContent = '✅ Сохранено'
+    saveBtn.disabled = true
+    setTimeout(() => { saveBtn.textContent = orig; saveBtn.disabled = false }, 1500)
+  } else {
+    alert('Ошибка сохранения')
+  }
+})
+
+// ── Загрузка/инициализация ────────────────────────────────────────────────
+async function loadFromSettings() {
+  if (!settings) return
+  draft.providers = {}
+  const prov = settings.providers || {}
+  for (const [id, p] of Object.entries(prov)) {
+    draft.providers[id] = {
+      name:         p.name || '',
+      baseUrl:      p.baseUrl || '',
+      authToken:    '',
+      hasToken:     !!p.hasToken,
+      tokenMasked:  p.tokenMasked || '',
+      models:       Array.isArray(p.models) ? p.models.slice() : [],
+      families:     Array.isArray(p.families) ? p.families.slice() : [],
+      default:      !!p.default,
+    }
+  }
+  // Если нет default — первый
+  const ids = Object.keys(draft.providers)
+  if (ids.length && !ids.some(id => draft.providers[id].default)) {
+    draft.providers[ids[0]].default = true
+  }
+  renderProfiles()
+  // Прочее
+  document.getElementById('max-tokens').value    = settings.maxTokens || 4000
+  document.getElementById('history-limit').value = settings.historyLimit || 20
+  document.getElementById('max-input').value     = settings.maxInputChars || 4000
+  const temp = Number(settings.temperature ?? 0.7)
+  document.getElementById('temperature').value   = temp
+  document.getElementById('temp-val').textContent = temp.toFixed(2)
+  document.getElementById('show-model').checked  = settings.showModelInChat !== false
+}
+
+async function load() {
+  settings = await ipcRenderer.invoke('agent:get-settings')
+  await loadFromSettings()
+}
+load()
+
+// ── Temperature → число ────────────────────────────────────────────────────
+document.getElementById('temperature').addEventListener('input', e => {
+  document.getElementById('temp-val').textContent = Number(e.target.value).toFixed(2)
+})
+
+// Закрытие
+function closeWindow() {
+  ipcRenderer.send('agent:close-settings')
+}
+document.getElementById('close-btn').addEventListener('click', closeWindow)
+document.getElementById('cancel-btn').addEventListener('click', closeWindow)
+
+// ── ПОМОЩЬ ПО БЛОКАМ ───────────────────────────────────────────────────────
+function initHelpButtons() {
+  document.querySelectorAll('.help-btn[data-help]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.help
+      const overlay = document.querySelector(`.help-overlay[data-help-id="${id}"]`)
+      if (overlay) overlay.classList.add('open')
+    })
+  })
+  document.querySelectorAll('.help-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay || e.target.classList.contains('help-modal-close')) {
+        overlay.classList.remove('open')
+      }
+    })
+  })
+}
+initHelpButtons()
+</script>
+
+<!-- Модал помощи: API -->
+<div id="help-api" class="help-overlay" data-help-id="api">
+  <div class="help-modal">
+    <div class="help-modal-header">
+      <span class="help-modal-title">⚙️ API · Модели · Лимиты</span>
+      <button class="help-modal-close">✕</button>
+    </div>
+    <div class="help-modal-body">
+      <ul class="help-list">
+        <li><strong>Профиль подключения</strong> — URL прокси (Base URL), модель и токен. Активный профиль отмечен радиокнопкой.</li>
+        <li><strong>Base URL</strong> — адрес API, совместимый с OpenAI-форматом. Например, OpenRouter или прямой URL провайдера.</li>
+        <li><strong>Модель</strong> — идентификатор модели, который поддерживает выбранный провайдер. Подсказка появляется при вводе.</li>
+        <li><strong>Токен</strong> — API-ключ. Хранится локально. При редактировании введи новый, чтобы заменить старый.</li>
+        <li><strong>Длина ответа / история / лимит ввода</strong> — ограничения для экономии токенов и ускорения ответа.</li>
+        <li><strong>Креативность (temperature)</strong> — 0 = максимально точные ответы, 1 = более свободные и разнообразные.</li>
+      </ul>
+      <div class="help-note">
+        💡 Без хотя бы одного активного профиля ассистент не сможет отвечать. Добавь профиль и нажми «💾 Сохранить».
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

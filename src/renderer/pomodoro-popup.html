@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>Помодоро</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px; overflow: hidden; user-select: none;
+      border-radius: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100vh;
+    }
+
+    body.dark {
+      background: #1e1e2e; color: #cdd6f4;
+      --bg-card: #2a2a3e; --bg-hover: #313244; --border: #45475a;
+      --accent: #cba6f7; --text-muted: #6c7086; --red: #f38ba8; --green: #a6e3a1;
+    }
+    body.light {
+      background: #eff1f5; color: #4c4f69;
+      --bg-card: #ffffff; --bg-hover: #e6e9ef; --border: #ccd0da;
+      --accent: #8839ef; --text-muted: #9ca0b0; --red: #d20f39; --green: #40a02b;
+    }
+
+    /* Шапка */
+    #header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 12px 8px; border-bottom: 1px solid var(--border);
+      background: var(--bg-card); border-radius: 12px 12px 0 0;
+      -webkit-app-region: drag; flex-shrink: 0;
+    }
+    #header-title { font-weight: 700; font-size: 13px; flex: 1; }
+    .hdr-btn {
+      -webkit-app-region: no-drag;
+      width: 22px; height: 22px; border: none; border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-muted);
+      cursor: pointer; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .hdr-btn:hover { background: var(--border); color: inherit; }
+    #close-btn:hover { background: var(--red); color: #1e1e2e; }
+
+    /* Большой дисплей времени */
+    #display-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 14px 16px 8px; gap: 4px;
+    }
+    #big-time {
+      display: inline-block;
+      font-size: 52px; font-weight: 800;
+      font-variant-numeric: tabular-nums; letter-spacing: 4px;
+      line-height: 1;
+      color: transparent;
+      -webkit-background-clip: text;
+      background-clip: text;
+      background-size: 5px 5px;
+      /* background-image задаётся через JS */
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    .paused #big-time { animation: blink 1.2s ease-in-out infinite; }
+
+    /* Переключатель режима */
+    #mode-row {
+      display: flex; gap: 5px; padding: 0 14px 10px;
+    }
+    .mode-btn {
+      flex: 1; padding: 5px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 12px;
+      cursor: pointer; font-family: inherit; font-weight: 500;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .mode-btn:hover { background: var(--bg-hover); color: inherit; }
+    .mode-btn.sel[data-mode="countdown"] {
+      background: color-mix(in srgb, #f38ba8 15%, var(--bg-card));
+      border-color: #f38ba8; color: #f38ba8; font-weight: 700;
+    }
+    body.light .mode-btn.sel[data-mode="countdown"] {
+      background: color-mix(in srgb, #d20f39 12%, var(--bg-card));
+      border-color: #d20f39; color: #d20f39;
+    }
+    .mode-btn.sel[data-mode="countup"] {
+      background: color-mix(in srgb, #a6e3a1 15%, var(--bg-card));
+      border-color: #a6e3a1; color: #a6e3a1; font-weight: 700;
+    }
+    body.light .mode-btn.sel[data-mode="countup"] {
+      background: color-mix(in srgb, #40a02b 12%, var(--bg-card));
+      border-color: #40a02b; color: #40a02b;
+    }
+
+    #status-label {
+      font-size: 11px; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px;
+    }
+
+    /* Пресеты длительности */
+    #presets {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      padding: 0 14px 10px; justify-content: center;
+    }
+    .preset-btn {
+      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 12px;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .preset-btn:hover { background: var(--bg-hover); color: inherit; }
+    .preset-btn.sel {
+      background: color-mix(in srgb, var(--red) 15%, var(--bg-card));
+      border-color: var(--red); color: var(--red); font-weight: 600;
+    }
+
+    /* Произвольное время */
+    #custom-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 14px 12px;
+    }
+    #custom-label { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    #custom-input {
+      width: 56px; padding: 4px 8px; border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit;
+      font-size: 12px; font-family: inherit; outline: none; text-align: center;
+    }
+    #custom-input:focus { border-color: var(--red); }
+    #custom-set {
+      padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted);
+      font-size: 11px; cursor: pointer; font-family: inherit;
+    }
+    #custom-set:hover { background: var(--bg-hover); color: inherit; }
+
+    /* Заметка для финального экрана */
+    #note-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 14px 12px;
+    }
+    #note-label { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    #note-input {
+      flex: 1; min-width: 0; padding: 4px 8px; border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit;
+      font-size: 12px; font-family: inherit; outline: none;
+    }
+    #note-input:focus { border-color: var(--accent); }
+    #note-set {
+      padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted);
+      font-size: 11px; cursor: pointer; font-family: inherit;
+    }
+    #note-set:hover { background: var(--bg-hover); color: inherit; }
+
+    /* Кнопки управления */
+    #controls {
+      display: flex; gap: 7px; padding: 0 14px 14px; justify-content: center;
+    }
+    .ctrl {
+      flex: 1; padding: 7px 10px; border-radius: 8px; border: none;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      font-family: inherit; transition: opacity 0.15s;
+    }
+    .ctrl:hover { opacity: 0.85; }
+    .ctrl:disabled { opacity: 0.3; cursor: default; }
+    #btn-start { background: var(--red);   color: #1e1e2e; }
+    #btn-pause { background: var(--bg-hover); color: inherit; border: 1px solid var(--border); }
+    #btn-reset { background: var(--bg-hover); color: var(--text-muted); border: 1px solid var(--border); }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Секция «Звук окончания» */
+    #sound-row {
+      padding: 4px 14px 12px;
+      border-top: 1px solid var(--border);
+      margin-top: 4px;
+    }
+    #sound-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    #sound-mode-row {
+      display: flex; gap: 5px; margin-bottom: 6px;
+    }
+    .sound-mode-btn {
+      flex: 1; padding: 5px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 12px;
+      cursor: pointer; font-family: inherit; font-weight: 500;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .sound-mode-btn:hover { background: var(--bg-hover); color: inherit; }
+    .sound-mode-btn.sel {
+      background: color-mix(in srgb, var(--accent) 15%, var(--bg-card));
+      border-color: var(--accent); color: var(--accent); font-weight: 700;
+    }
+    #sound-file-row {
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    }
+    #sound-file-row.hidden { display: none; }
+    #sound-choose-btn {
+      padding: 4px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg-hover);
+      color: inherit; font-size: 11px; cursor: pointer;
+      font-family: inherit;
+    }
+    #sound-choose-btn:hover { border-color: var(--accent); color: var(--accent); }
+    #sound-file-name {
+      flex: 1; min-width: 0;
+      font-size: 11px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #sound-play-btn, #sound-remove-btn {
+      width: 24px; height: 24px; padding: 0;
+      border-radius: 6px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted);
+      cursor: pointer; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    #sound-play-btn:hover { background: var(--accent); color: #1e1e2e; border-color: var(--accent); }
+    #sound-remove-btn:hover { background: var(--red); color: #1e1e2e; border-color: var(--red); }
+
+    /* ── КНОПКА ПОМОЩИ ─────────────────────────────────────────────────────── */
+    .help-btn {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px; font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.55;
+      transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+      -webkit-app-region: no-drag;
+      padding: 0; line-height: 1;
+    }
+    .help-btn:hover { opacity: 1; background: var(--bg-hover); color: inherit; border-color: var(--accent); }
+
+    .help-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.35);
+      z-index: 2000;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .help-overlay.open { display: flex; }
+    .help-modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 360px; width: 100%;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.4);
+      display: flex; flex-direction: column;
+      max-height: calc(100vh - 40px);
+    }
+    .help-modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .help-modal-title { font-weight: 700; font-size: 13px; }
+    .help-modal-close {
+      width: 24px; height: 24px; border: none; border-radius: 6px;
+      background: transparent; color: var(--text-muted);
+      font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .help-modal-close:hover { background: var(--bg-hover); color: inherit; }
+    .help-modal-body {
+      padding: 12px 14px;
+      overflow-y: auto;
+    }
+    .help-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .help-list li { font-size: 12px; line-height: 1.5; }
+    .help-list li strong { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body class="dark">
+
+<div id="header">
+  <span>⏱</span>
+  <span id="header-title">Помодоро</span>
+  <div style="display:flex;align-items:center;gap:6px;">
+    <button class="help-btn" data-help="pomodoro" title="Пояснения по помидоро">?</button>
+    <button class="hdr-btn" id="close-btn">✕</button>
+  </div>
+</div>
+
+<div id="display-wrap" class="countdown">
+  <div id="big-time">25:00</div>
+  <div id="status-label">Ожидание</div>
+</div>
+
+<div id="mode-row">
+  <button class="mode-btn sel" data-mode="countdown">⬇ Обратный</button>
+  <button class="mode-btn"     data-mode="countup">⬆ Прямой</button>
+</div>
+
+<div id="presets">
+  <button class="preset-btn" data-min="5">5 мин</button>
+  <button class="preset-btn" data-min="10">10 мин</button>
+  <button class="preset-btn sel" data-min="25">25 мин</button>
+  <button class="preset-btn" data-min="45">45 мин</button>
+  <button class="preset-btn" data-min="60">60 мин</button>
+</div>
+
+<div id="custom-row">
+  <span id="custom-label">Своё время:</span>
+  <input id="custom-input" type="number" min="1" max="180" placeholder="мин">
+  <button id="custom-set">Задать</button>
+</div>
+
+<!-- Заметка для финального экрана -->
+<div id="note-row">
+  <span id="note-label">Сообщение в конце:</span>
+  <input id="note-input" type="text" maxlength="120" placeholder="например, "Отдохни!"">
+  <button id="note-set">OK</button>
+</div>
+
+<!-- Звук окончания -->
+<div id="sound-row">
+  <div id="sound-label">🔊 Звук окончания</div>
+  <div id="sound-mode-row">
+    <button class="sound-mode-btn sel" data-sound="beep">Стандартный</button>
+    <button class="sound-mode-btn" data-sound="file">Свой файл</button>
+  </div>
+  <div id="sound-file-row">
+    <button id="sound-choose-btn">📁 Загрузить…</button>
+    <span id="sound-file-name">— не выбран —</span>
+    <button id="sound-play-btn" title="Прослушать">▶</button>
+    <button id="sound-remove-btn" title="Удалить свой звук">✕</button>
+  </div>
+</div>
+
+<div id="controls">
+  <button class="ctrl" id="btn-start">▶ Старт</button>
+  <button class="ctrl" id="btn-pause" disabled>⏸ Пауза</button>
+  <button class="ctrl" id="btn-reset">↺ Сброс</button>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron')
+
+// Тема
+;(function(){
+  try { const t=JSON.parse(localStorage.getItem('panel_assistant_v1')||'{}').theme; if(t) document.body.className=t } catch(e){}
+})()
+
+let currentState = { total: 25*60, remaining: 25*60, elapsed: 0, status: 'idle', mode: 'countdown' }
+
+function pomoFmt(s) {
+  const m = Math.floor(s/60), sec = s%60
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
+}
+
+const STATUS_LABEL = { idle:'Ожидание', running:'Идёт...', paused:'Пауза' }
+
+function pomoPopupColor(mode) {
+  const light = document.body.classList.contains('light')
+  return mode === 'countup'
+    ? (light ? '#40a02b' : '#a6e3a1')
+    : (light ? '#d20f39' : '#f38ba8')
+}
+
+function updateUI() {
+  const { remaining, elapsed, status, total, mode } = currentState
+  const isCountup = mode === 'countup'
+
+  const bigTime = document.getElementById('big-time')
+  bigTime.textContent = isCountup ? pomoFmt(elapsed||0) : pomoFmt(remaining)
+  const col = pomoPopupColor(mode)
+  bigTime.style.backgroundImage = `radial-gradient(circle, ${col} 2px, transparent 2px)`
+
+  document.getElementById('status-label').textContent = STATUS_LABEL[status] || ''
+
+  const dw = document.getElementById('display-wrap')
+  dw.className = status === 'paused' ? 'paused' : ''
+
+  document.getElementById('btn-start').disabled = status === 'running'
+  document.getElementById('btn-pause').disabled = status !== 'running'
+  document.getElementById('btn-reset').disabled = status === 'idle' && (isCountup ? elapsed===0 : remaining===total)
+
+  // Пресеты: для обратного — выбор длительности, для прямого — лимит
+  // (таймер автоматически остановится когда elapsed >= total).
+  // Подписи пресетов и лимит в попапе показываются по-разному.
+  const presetsEl = document.getElementById('presets')
+  const customEl  = document.getElementById('custom-row')
+  const customLabel = document.getElementById('custom-label')
+  presetsEl.style.opacity = '1'
+  presetsEl.style.pointerEvents = ''
+  customEl.style.opacity = '1'
+  customEl.style.pointerEvents = ''
+  if (customLabel) {
+    customLabel.textContent = isCountup
+      ? 'Лимит (макс. 180):'
+      : 'Своё время:'
+  }
+
+  // Подсветить нужный пресет (работает в обоих режимах)
+  const selMin = Math.round(total / 60)
+  document.querySelectorAll('.preset-btn').forEach(b =>
+    b.classList.toggle('sel', Number(b.dataset.min) === selMin)
+  )
+
+  // Подсветить режим
+  document.querySelectorAll('.mode-btn').forEach(b =>
+    b.classList.toggle('sel', b.dataset.mode === mode)
+  )
+}
+
+// Получаем актуальное состояние от панели
+ipcRenderer.on('pomo:state', (_, state) => {
+  currentState = state
+  updateUI()
+})
+
+// Команды от main (например, запуск агентом с кастомной длительностью)
+ipcRenderer.on('pomo:cmd', (_, cmd) => {
+  if (cmd.cmd === 'start' || cmd.action === 'start') {
+    const seconds = (cmd.minutes && Number(cmd.minutes) > 0)
+      ? Number(cmd.minutes) * 60
+      : (cmd.seconds && Number(cmd.seconds) > 0 ? Number(cmd.seconds) : currentState.total)
+    if (seconds > 0) {
+      currentState.total = seconds
+      currentState.remaining = seconds
+      currentState.elapsed = 0
+      currentState.mode = 'countdown'
+    }
+    if (cmd.note !== undefined) currentNote = String(cmd.note || '')
+    ipcRenderer.send('pomo:cmd', { action: 'start', seconds: currentState.total, note: currentNote })
+    updateUI()
+    // Если запуск пришёл от агента — popup не нужен, закрываем себя.
+    if (cmd.source === 'agent') {
+      ipcRenderer.send('pomo:close-popup')
+    }
+  }
+})
+
+// Переключатель режима
+document.querySelectorAll('.mode-btn').forEach(btn =>
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.mode
+    ipcRenderer.send('pomo:cmd', { action: 'set-mode', mode })
+    currentState.mode = mode; currentState.status = 'idle'
+    currentState.elapsed = 0; currentState.remaining = currentState.total
+    try { localStorage.setItem('pomo_mode', mode) } catch(e) {}
+    updateUI()
+  })
+)
+
+// Пресеты
+document.querySelectorAll('.preset-btn').forEach(btn =>
+  btn.addEventListener('click', () => {
+    const secs = Number(btn.dataset.min) * 60
+    ipcRenderer.send('pomo:cmd', { action: 'set', seconds: secs })
+    currentState.total = secs; currentState.remaining = secs; currentState.status = 'idle'
+    updateUI()
+  })
+)
+
+// Произвольное время
+document.getElementById('custom-set').addEventListener('click', () => {
+  const val = parseInt(document.getElementById('custom-input').value)
+  if (!val || val < 1 || val > 180) return
+  const secs = val * 60
+  ipcRenderer.send('pomo:cmd', { action: 'set', seconds: secs })
+  currentState.total = secs; currentState.remaining = secs; currentState.status = 'idle'
+  document.getElementById('custom-input').value = ''
+  updateUI()
+})
+document.getElementById('custom-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('custom-set').click()
+})
+
+// Заметка для финального экрана
+let currentNote = ''
+document.getElementById('note-set').addEventListener('click', () => {
+  currentNote = document.getElementById('note-input').value.trim().slice(0, 120)
+  ipcRenderer.send('pomo:cmd', { action: 'set-note', note: currentNote })
+})
+document.getElementById('note-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('note-set').click()
+})
+
+// Управление
+document.getElementById('btn-start').addEventListener('click', () =>
+  ipcRenderer.send('pomo:cmd', { action: 'start', note: currentNote })
+)
+document.getElementById('btn-pause').addEventListener('click', () =>
+  ipcRenderer.send('pomo:cmd', { action: 'pause' })
+)
+document.getElementById('btn-reset').addEventListener('click', () => {
+  ipcRenderer.send('pomo:cmd', { action: 'reset' })
+  currentState.remaining = currentState.total; currentState.status = 'idle'
+  updateUI()
+})
+
+document.getElementById('close-btn').addEventListener('click', () =>
+  ipcRenderer.send('pomo:close-popup')
+)
+
+// ── ЗВУК ОКОНЧАНИЯ: выбор, прослушивание, сброс ───────────────────────────
+let soundConfig = { mode: 'beep', filePath: null }
+
+function renderSoundUI() {
+  document.querySelectorAll('.sound-mode-btn').forEach(b =>
+    b.classList.toggle('sel', b.dataset.sound === soundConfig.mode)
+  )
+  const fileRow = document.getElementById('sound-file-row')
+  const nameEl  = document.getElementById('sound-file-name')
+  if (soundConfig.mode === 'file') {
+    fileRow.classList.remove('hidden')
+    if (soundConfig.filePath) {
+      // Только имя файла
+      const name = soundConfig.filePath.split(/[\\/]/).pop()
+      nameEl.textContent = name
+      nameEl.title = soundConfig.filePath
+    } else {
+      nameEl.textContent = '— не выбран —'
+      nameEl.title = ''
+    }
+  } else {
+    fileRow.classList.add('hidden')
+    // Переключились на стандартный — глушим проигрываемый файл, если был
+    if (_popupAudio) {
+      try { _popupAudio.pause(); _popupAudio.currentTime = 0 } catch(e) {}
+      _popupAudio = null
+    }
+    if (typeof setPlayBtnState === 'function') setPlayBtnState(false)
+  }
+}
+
+// Загрузить текущую настройку при открытии попапа
+async function loadSoundConfig() {
+  try {
+    soundConfig = await ipcRenderer.invoke('pomo:get-sound') || soundConfig
+  } catch(e) {}
+  renderSoundUI()
+}
+loadSoundConfig()
+
+// Переключатель Стандартный / Свой файл
+document.querySelectorAll('.sound-mode-btn').forEach(btn =>
+  btn.addEventListener('click', async () => {
+    const newMode = btn.dataset.sound
+    if (newMode === soundConfig.mode) return
+    if (newMode === 'beep') {
+      // Переключаемся на стандартный — сбрасываем файл
+      const result = await ipcRenderer.invoke('pomo:save-sound', { mode: 'beep' })
+      if (result.ok) soundConfig = result.sound
+    } else {
+      // Переключаемся на свой — но если файла нет, оставляем режим и просим загрузить
+      soundConfig.mode = 'file'
+      if (!soundConfig.filePath) {
+        document.getElementById('sound-choose-btn').click()
+      } else {
+        renderSoundUI()
+      }
+    }
+  })
+)
+
+// Загрузить свой файл
+document.getElementById('sound-choose-btn').addEventListener('click', async () => {
+  const sourcePath = await ipcRenderer.invoke('pomo:choose-sound')
+  if (!sourcePath) return  // отмена
+  const result = await ipcRenderer.invoke('pomo:save-sound', { mode: 'file', sourcePath })
+  if (result.ok) {
+    soundConfig = result.sound
+    renderSoundUI()
+  } else {
+    alert('Не удалось сохранить: ' + (result.error || 'неизвестная ошибка'))
+  }
+})
+
+// Один экземпляр <audio> на попап — иначе повторное нажатие ▶
+// запускает вторую дорожку параллельно первой (наложение).
+let _popupAudio = null
+let _popupPlaying = false  // сейчас что-то играет
+
+function setPlayBtnState(playing) {
+  _popupPlaying = playing
+  const btn = document.getElementById('sound-play-btn')
+  if (btn) btn.textContent = playing ? '⏸' : '▶'
+}
+
+document.getElementById('sound-play-btn').addEventListener('click', () => {
+  if (!soundConfig.filePath) return
+
+  // Если уже играет — это кнопка «Стоп»
+  if (_popupAudio && _popupPlaying) {
+    try { _popupAudio.pause(); _popupAudio.currentTime = 0 } catch(e) {}
+    _popupAudio = null
+    setPlayBtnState(false)
+    return
+  }
+
+  try {
+    // Страховка: если объект есть, но не playing — очищаем
+    if (_popupAudio) {
+      try { _popupAudio.pause(); _popupAudio.currentTime = 0 } catch(e) {}
+      _popupAudio = null
+    }
+    const a = new Audio(`file:///${soundConfig.filePath.replace(/\\/g, '/').replace(/^\/+/, '')}`)
+    a.volume = 0.85
+    _popupAudio = a
+    a.play().then(() => setPlayBtnState(true))
+      .catch(e => {
+        _popupAudio = null
+        setPlayBtnState(false)
+        alert('Не удалось воспроизвести: ' + e.message)
+      })
+    a.addEventListener('ended', () => {
+      if (_popupAudio === a) _popupAudio = null
+      setPlayBtnState(false)
+    })
+  } catch(e) {
+    _popupAudio = null
+    setPlayBtnState(false)
+    alert('Ошибка: ' + e.message)
+  }
+})
+
+// Удалить свой звук (вернуться на стандартный)
+document.getElementById('sound-remove-btn').addEventListener('click', async () => {
+  if (!confirm('Удалить свой звук и вернуться к стандартному?')) return
+  const result = await ipcRenderer.invoke('pomo:save-sound', { mode: 'beep' })
+  if (result.ok) {
+    soundConfig = result.sound
+    renderSoundUI()
+  }
+})
+
+// Восстановить сохранённый режим и запросить состояние
+try { const m = localStorage.getItem('pomo_mode'); if (m) currentState.mode = m } catch(e) {}
+ipcRenderer.send('pomo:request-state')
+
+// ── ПОМОЩЬ ПО БЛОКАМ ───────────────────────────────────────────────────────
+function initHelpButtons() {
+  document.querySelectorAll('.help-btn[data-help]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.help
+      const overlay = document.querySelector(`.help-overlay[data-help-id="${id}"]`)
+      if (overlay) overlay.classList.add('open')
+    })
+  })
+  document.querySelectorAll('.help-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay || e.target.classList.contains('help-modal-close')) {
+        overlay.classList.remove('open')
+      }
+    })
+  })
+}
+initHelpButtons()
+</script>
+
+<!-- Модал помощи: помидоро -->
+<div id="help-pomodoro" class="help-overlay" data-help-id="pomodoro">
+  <div class="help-modal">
+    <div class="help-modal-header">
+      <span class="help-modal-title">⏱ Помидоро</span>
+      <button class="help-modal-close">✕</button>
+    </div>
+    <div class="help-modal-body">
+      <ul class="help-list">
+        <li><strong>Обратный отсчёт</strong> — классический таймер: задаёшь время, по окончании звук и окно.</li>
+        <li><strong>Прямой отсчёт</strong> — секундомер. Можно задать лимит, чтобы он остановился сам.</li>
+        <li><strong>Пресеты</strong> — быстрый выбор 5 / 10 / 25 / 45 / 60 минут.</li>
+        <li><strong>Сообщение в конце</strong> — текст, который покажется в окне «Время вышло!». Если не задать — стандартное.</li>
+        <li><strong>Звук окончания</strong> — стандартный сигнал или загруженный файл. Можно прослушать перед запуском.</li>
+        <li><strong>Кнопки управления</strong> — ▶ старт, ⏸ пауза, ↺ сброс к начальному времени.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

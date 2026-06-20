@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>Группа</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    body.dark {
+      background: #1e1e2e; color: #cdd6f4;
+      --bg-card: #2a2a3e; --bg-hover: #313244;
+      --border: #45475a; --accent: #cba6f7;
+      --red: #f38ba8; --green: #a6e3a1;
+      --text-muted: #6c7086; --blue: #89b4fa;
+    }
+    body.light {
+      background: #eff1f5; color: #4c4f69;
+      --bg-card: #ffffff; --bg-hover: #e6e9ef;
+      --border: #ccd0da; --accent: #8839ef;
+      --red: #d20f39; --green: #40a02b;
+      --text-muted: #9ca0b0; --blue: #1e66f5;
+    }
+
+    /* ── Шапка ── */
+    #win-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      -webkit-app-region: drag;
+      background: var(--bg-card);
+      border-radius: 12px 12px 0 0;
+      flex-shrink: 0;
+    }
+    #group-icon { font-size: 16px; }
+    #group-name { font-weight: 700; font-size: 13px; flex: 1; }
+
+    .header-btn {
+      -webkit-app-region: no-drag;
+      width: 22px; height: 22px;
+      border: none; border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-muted);
+      cursor: pointer; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .header-btn:hover { background: var(--border); color: inherit; }
+    #close-btn:hover { background: var(--red); color: #1e1e2e; }
+    #edit-btn.active { background: var(--accent); color: #1e1e2e; }
+
+    /* ── Список пунктов ── */
+    #items-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+      min-height: 40px;
+    }
+
+    .launch-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background 0.12s;
+      position: relative;
+    }
+    .launch-item:hover { background: var(--bg-hover); }
+    .launch-item:active { background: var(--border); }
+
+    .li-icon { font-size: 15px; flex-shrink: 0; width: 20px; text-align: center; }
+
+    .li-info { flex: 1; min-width: 0; }
+    .li-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .li-url  { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* В режиме редактирования */
+    .li-delete {
+      display: none;
+      -webkit-app-region: no-drag;
+      width: 18px; height: 18px;
+      border: none; border-radius: 4px;
+      background: transparent; color: var(--text-muted);
+      cursor: pointer; font-size: 12px;
+      align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .li-delete:hover { background: var(--red); color: #1e1e2e; }
+
+    body.edit-mode .li-delete { display: flex; }
+    body.edit-mode .launch-item { cursor: default; }
+    body.edit-mode .launch-item:hover { background: transparent; }
+
+    /* Пустое состояние */
+    .empty-hint {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 18px 14px;
+    }
+
+    /* ── Форма добавления ── */
+    #add-area {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    body.edit-mode #add-area { display: flex; }
+
+    .add-field {
+      display: flex; gap: 6px; align-items: center;
+    }
+
+    #add-icon-input {
+      width: 36px; text-align: center;
+      padding: 4px 2px; border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit;
+      font-size: 16px; flex-shrink: 0; outline: none;
+    }
+    .add-text-input {
+      flex: 1; padding: 4px 8px;
+      border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit;
+      font-size: 12px; font-family: inherit; outline: none;
+    }
+    .add-text-input:focus { border-color: var(--accent); }
+
+    #add-confirm {
+      padding: 4px 10px; border-radius: 7px;
+      border: none; background: var(--accent);
+      color: #1e1e2e; font-size: 12px;
+      font-weight: 600; cursor: pointer;
+      flex-shrink: 0;
+    }
+    #add-confirm:hover { opacity: 0.85; }
+
+    .add-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
+    /* ── Скролл ── */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body class="dark">
+
+<div id="win-header">
+  <span id="group-icon">🗂</span>
+  <span id="group-name">Группа</span>
+  <button class="header-btn" id="edit-btn" title="Редактировать">✏️</button>
+  <button class="header-btn" id="close-btn" title="Закрыть">✕</button>
+</div>
+
+<div id="items-list">
+  <div class="empty-hint">Нажми ✏️ чтобы добавить пункты</div>
+</div>
+
+<div id="add-area">
+  <div class="add-field">
+    <input id="add-icon-input" value="🌐" maxlength="4" title="Иконка (эмодзи)">
+    <input class="add-text-input" id="add-name-input" placeholder="Название...">
+  </div>
+  <div class="add-field">
+    <input class="add-text-input" id="add-url-input"
+      placeholder="URL (https://...) или путь к программе (C:\...)">
+    <button id="add-confirm">＋</button>
+  </div>
+  <div class="add-hint">Для программ укажи полный путь, например: C:\Users\...\Telegram.exe</div>
+</div>
+
+<script>
+const { ipcRenderer, shell } = require('electron')
+const path = require('path')
+
+// ── Параметры из URL ──────────────────────────────────────────────────────────
+const params  = new URLSearchParams(location.search)
+const groupId = params.get('id')
+
+// ── Тема ─────────────────────────────────────────────────────────────────────
+;(function() {
+  try {
+    const raw = localStorage.getItem('panel_assistant_v1')
+    if (raw) {
+      const t = JSON.parse(raw).theme
+      if (t) document.body.className = t
+    }
+  } catch(e) {}
+})()
+
+// ── Данные ────────────────────────────────────────────────────────────────────
+const STORE_KEY = 'launcher_v1'
+
+function loadGroup() {
+  try {
+    const raw    = localStorage.getItem(STORE_KEY)
+    const groups = raw ? JSON.parse(raw).groups : []
+    return groups.find(g => g.id === groupId) || null
+  } catch(e) { return null }
+}
+
+function saveGroup(updatedGroup) {
+  try {
+    const raw    = localStorage.getItem(STORE_KEY)
+    const data   = raw ? JSON.parse(raw) : { groups: [] }
+    const idx    = data.groups.findIndex(g => g.id === groupId)
+    if (idx !== -1) data.groups[idx] = updatedGroup
+    localStorage.setItem(STORE_KEY, JSON.stringify(data))
+  } catch(e) {}
+  ipcRenderer.send('launcher:data-updated')
+}
+
+// ── Рендер ────────────────────────────────────────────────────────────────────
+function render() {
+  const group = loadGroup()
+  if (!group) { document.getElementById('group-name').textContent = 'Группа удалена'; return }
+
+  document.getElementById('group-icon').textContent = group.icon || '🗂'
+  document.getElementById('group-name').textContent = group.name
+
+  const list = document.getElementById('items-list')
+  list.innerHTML = ''
+
+  if (!group.items || group.items.length === 0) {
+    list.innerHTML = '<div class="empty-hint">Нажми ✏️ чтобы добавить пункты</div>'
+    return
+  }
+
+  group.items.forEach(item => {
+    const row = document.createElement('div')
+    row.className = 'launch-item'
+    row.title = item.value
+
+    // Иконка: если не задана — авто по типу
+    const icon = item.icon || (item.value.startsWith('http') ? '🌐' : '💻')
+
+    row.innerHTML = `
+      <span class="li-icon">${escHtml(icon)}</span>
+      <div class="li-info">
+        <div class="li-name">${escHtml(item.name)}</div>
+        <div class="li-url">${escHtml(shortUrl(item.value))}</div>
+      </div>
+      <button class="li-delete" title="Удалить" data-id="${item.id}">✕</button>
+    `
+
+    // Запуск (только не в режиме редактирования)
+    row.addEventListener('click', (e) => {
+      if (document.body.classList.contains('edit-mode')) return
+      if (e.target.closest('.li-delete')) return
+      launchItem(item)
+    })
+
+    // Удаление
+    row.querySelector('.li-delete').addEventListener('click', (e) => {
+      e.stopPropagation()
+      const g = loadGroup()
+      if (!g) return
+      g.items = g.items.filter(i => i.id !== item.id)
+      saveGroup(g)
+      render()
+    })
+
+    list.appendChild(row)
+  })
+}
+
+function shortUrl(url) {
+  try {
+    if (url.startsWith('http')) return new URL(url).hostname
+    return url.split('\\').pop()
+  } catch(e) { return url }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+}
+
+// ── Запуск ────────────────────────────────────────────────────────────────────
+function launchItem(item) {
+  ipcRenderer.send('launcher:launch', { type: item.value.startsWith('http') ? 'url' : 'app', value: item.value })
+}
+
+// ── Режим редактирования ──────────────────────────────────────────────────────
+const editBtn = document.getElementById('edit-btn')
+editBtn.addEventListener('click', () => {
+  document.body.classList.toggle('edit-mode')
+  editBtn.classList.toggle('active')
+})
+
+// ── Добавить пункт ────────────────────────────────────────────────────────────
+function confirmAdd() {
+  const name  = document.getElementById('add-name-input').value.trim()
+  const url   = document.getElementById('add-url-input').value.trim()
+  const icon  = document.getElementById('add-icon-input').value.trim() || '🌐'
+  if (!name || !url) return
+
+  const g = loadGroup()
+  if (!g) return
+  if (!g.items) g.items = []
+
+  g.items.push({ id: Date.now().toString(), name, value: url, icon })
+  saveGroup(g)
+
+  // Сброс полей
+  document.getElementById('add-name-input').value = ''
+  document.getElementById('add-url-input').value = ''
+  document.getElementById('add-icon-input').value = '🌐'
+
+  // Выходим из режима редактирования — пункт сразу можно нажать
+  document.body.classList.remove('edit-mode')
+  editBtn.classList.remove('active')
+
+  render()
+}
+
+document.getElementById('add-confirm').addEventListener('click', confirmAdd)
+document.getElementById('add-url-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmAdd()
+})
+document.getElementById('add-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('add-url-input').focus()
+})
+
+// ── Обновление при изменении данных из другого окна ───────────────────────────
+ipcRenderer.on('launcher:data-updated', () => render())
+
+// ── Закрыть ───────────────────────────────────────────────────────────────────
+document.getElementById('close-btn').addEventListener('click', () => {
+  ipcRenderer.send('launcher:close-group', { groupId })
+})
+
+// ── Старт ─────────────────────────────────────────────────────────────────────
+render()
+</script>
+</body>
+</html>

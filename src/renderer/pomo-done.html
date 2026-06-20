@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>Помодоро — время вышло</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px; overflow: hidden; user-select: none;
+      border-radius: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      height: 100vh; -webkit-app-region: drag;
+    }
+
+    body.dark {
+      background: #1e1e2e; color: #cdd6f4;
+      --border: #45475a; --bg-hover: #313244;
+      --text-muted: #6c7086;
+      --red: #f38ba8; --green: #a6e3a1;
+    }
+    body.light {
+      background: #eff1f5; color: #4c4f69;
+      --border: #ccd0da; --bg-hover: #e6e9ef;
+      --text-muted: #9ca0b0;
+      --red: #d20f39; --green: #40a02b;
+    }
+
+    #content {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 6px; padding: 16px 20px 12px;
+      -webkit-app-region: drag;
+    }
+
+    #icon { font-size: 36px; line-height: 1; }
+
+    #title {
+      font-size: 15px; font-weight: 700;
+      text-align: center;
+    }
+
+    #subtitle {
+      font-size: 12px; color: var(--text-muted);
+      text-align: center; line-height: 1.4;
+    }
+
+    #ok-btn {
+      -webkit-app-region: no-drag;
+      margin-top: 6px;
+      padding: 7px 32px; border-radius: 8px; border: none;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      font-family: inherit; transition: opacity 0.15s;
+    }
+    #ok-btn:hover { opacity: 0.85; }
+
+    /* Полоска автозакрытия */
+    #auto-bar {
+      height: 3px; background: var(--border); flex-shrink: 0;
+      border-radius: 0 0 12px 12px; overflow: hidden;
+    }
+    #auto-fill {
+      height: 100%; width: 100%;
+      transition: width linear;
+    }
+  </style>
+</head>
+<body class="dark">
+
+<div id="content">
+  <div id="icon">⏰</div>
+  <div id="title">Время вышло!</div>
+  <div id="subtitle"></div>
+  <button id="ok-btn">OK</button>
+</div>
+
+<div id="auto-bar">
+  <div id="auto-fill"></div>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron')
+const params = new URLSearchParams(location.search)
+const mode    = params.get('mode')    || 'countdown'
+const seconds = parseInt(params.get('seconds') || '0')
+const note    = decodeURIComponent(params.get('note') || '')
+
+// Тема
+;(function(){
+  try { const t=JSON.parse(localStorage.getItem('panel_assistant_v1')||'{}').theme; if(t) document.body.className=t } catch(e){}
+})()
+
+// Цвет под режим
+const isCountup = mode === 'countup'
+const accent = document.body.classList.contains('light')
+  ? (isCountup ? '#40a02b' : '#d20f39')
+  : (isCountup ? '#a6e3a1' : '#f38ba8')
+
+document.getElementById('ok-btn').style.background = accent
+document.getElementById('ok-btn').style.color = '#1e1e2e'
+document.getElementById('auto-fill').style.background = accent
+
+// Текст
+function fmtSec(s) {
+  const m = Math.floor(s/60), sec = s%60
+  return m > 0 ? `${m} мин${sec>0?' '+sec+' сек':''}` : `${sec} сек`
+}
+
+if (note) {
+  document.getElementById('title').textContent = 'Время вышло!'
+  document.getElementById('subtitle').textContent = note
+} else if (isCountup) {
+  document.getElementById('title').textContent = 'Время вышло!'
+  document.getElementById('subtitle').textContent = `Прошло ${fmtSec(seconds)} — отличная работа!`
+} else {
+  document.getElementById('title').textContent = 'Время вышло!'
+  document.getElementById('subtitle').textContent = `Таймер ${fmtSec(seconds)} завершён.\nПора сделать перерыв.`
+}
+
+// OK
+document.getElementById('ok-btn').addEventListener('click', dismiss)
+function dismiss() {
+  stopActiveAudio()  // глушим звук при закрытии окна
+  ipcRenderer.send('pomo:cmd', { action: 'dismiss' })
+  ipcRenderer.send('pomo:close-done')
+}
+
+// Звуковой сигнал окончания
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (!Ctx) return
+    const ctx = new Ctx()
+    const beepOnce = (startAt, freq) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = freq
+      osc.connect(gain); gain.connect(ctx.destination)
+      gain.gain.setValueAtTime(0, startAt)
+      gain.gain.linearRampToValueAtTime(0.25, startAt + 0.02)
+      gain.gain.linearRampToValueAtTime(0,    startAt + 0.18)
+      osc.start(startAt); osc.stop(startAt + 0.2)
+    }
+    const t = ctx.currentTime
+    beepOnce(t,        880)
+    beepOnce(t + 0.25, 880)
+    beepOnce(t + 0.50, 1175)
+  } catch(e) { /* без звука если не вышло */ }
+}
+
+// Единственный экземпляр <audio> на всё окно — чтобы при повторном
+// проигрывании остановить предыдущий и не было наложения дорожек.
+let _activeAudio = null
+
+function stopActiveAudio() {
+  if (_activeAudio) {
+    try { _activeAudio.pause(); _activeAudio.currentTime = 0 } catch(e) {}
+    _activeAudio = null
+  }
+}
+
+function playFileSound(filePath) {
+  try {
+    stopActiveAudio()  // сначала глушим предыдущее
+    const url = `file:///${filePath.replace(/\\/g, '/').replace(/^\/+/, '')}`
+    const a = new Audio(url)
+    a.volume = 0.85
+    _activeAudio = a
+    a.play().catch(err => {
+      console.warn('Audio.play failed, falling back to beep:', err.message)
+      _activeAudio = null
+      playBeep()
+    })
+    // Когда доиграл — сбрасываем ссылку, чтобы не блокировать GC
+    a.addEventListener('ended', () => { if (_activeAudio === a) _activeAudio = null })
+  } catch(e) {
+    console.warn('playFileSound error, fallback to beep:', e.message)
+    playBeep()
+  }
+}
+
+function playEndSound() {
+  const s = endSoundConfig
+  if (s && s.mode === 'file' && s.filePath) {
+    playFileSound(s.filePath)
+  } else {
+    playBeep()
+  }
+}
+
+// Конфигурация звука приходит из main после загрузки страницы
+let endSoundConfig = { mode: 'beep', filePath: null }
+ipcRenderer.on('pomo:sound-config', (_, cfg) => {
+  endSoundConfig = cfg || endSoundConfig
+  playEndSound()
+})
+
+// Запасной вариант: если IPC задержался — играем через 200мс по дефолту
+setTimeout(() => playEndSound(), 200)
+
+// Автозакрытие через 60 сек
+const AUTO_SEC = 60
+const fill = document.getElementById('auto-fill')
+fill.style.transition = `width ${AUTO_SEC}s linear`
+requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = '0%' }))
+setTimeout(dismiss, AUTO_SEC * 1000)
+</script>
+</body>
+</html>

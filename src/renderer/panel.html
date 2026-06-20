@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>Ассистент — Панель</title>
+  <style>
+    /* ── СБРОС И БАЗОВЫЕ СТИЛИ ───────────────────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+      user-select: none;
+      -webkit-app-region: no-drag;
+      height: 100vh;
+    }
+
+    /* ── ТЁМНАЯ ТЕМА (по умолчанию) ─────────────────────────────────── */
+    body.dark {
+      background: #1e1e2e;
+      color: #cdd6f4;
+      --bg-card:    #2a2a3e;
+      --bg-hover:   #313244;
+      --border:     #45475a;
+      --accent:     #cba6f7;
+      --blue:       #89b4fa;
+      --green:      #a6e3a1;
+      --yellow:     #f9e2af;
+      --red:        #f38ba8;
+      --orange:     #fab387;
+      --text-muted: #6c7086;
+    }
+
+    /* ── СВЕТЛАЯ ТЕМА ────────────────────────────────────────────────── */
+    body.light {
+      background: #eff1f5;
+      color: #4c4f69;
+      --bg-card:    #ffffff;
+      --bg-hover:   #e6e9ef;
+      --border:     #ccd0da;
+      --accent:     #8839ef;
+      --blue:       #1e66f5;
+      --green:      #40a02b;
+      --yellow:     #df8e1d;
+      --red:        #d20f39;
+      --orange:     #fe640b;
+      --text-muted: #9ca0b0;
+    }
+
+    /* ── ВЕРХНЯЯ ПОЛОСА (всегда видна) ──────────────────────────────── */
+    #topbar {
+      display: flex;
+      align-items: center;
+      height: 52px;
+      padding: 0 12px;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      background: inherit;
+    }
+
+    /* Контейнер блоков — горизонтальный ряд */
+    #topbar-blocks {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Активная сфера (окно открыто) */
+    .topbar-block.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 18%, var(--bg-card));
+    }
+
+    /* Логотип — drag-зона для перемещения окна */
+    #logo {
+      font-size: 20px;
+      flex-shrink: 0;
+      margin-right: 4px;
+      -webkit-app-region: drag;
+      cursor: grab;
+    }
+    #logo:active { cursor: grabbing; }
+
+    /* Разделитель */
+    .sep {
+      width: 1px;
+      height: 28px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ── БЛОК В TOPBAR (свёрнутый режим) ─────────────────────────────── */
+    .topbar-block {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar-block:hover { background: var(--bg-hover); }
+    .topbar-block.hidden-block { display: none; }
+
+    .tb-icon  { font-size: 15px; }
+    .tb-name  { font-weight: 600; font-size: 12px; }
+    .tb-count { font-size: 11px; color: var(--text-muted); }
+    .tb-badge { font-size: 12px; }
+
+    /* Счётчик скрытых блоков */
+    #hidden-counter {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: none;
+      flex-shrink: 0;
+    }
+    #hidden-counter:hover { background: var(--bg-hover); }
+
+    /* ── ЧАСЫ ГОРОДОВ ───────────────────────────────────────────────── */
+    #clock-cities {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .clock-chip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      white-space: nowrap;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: default;
+      transition: background 0.15s;
+    }
+    .clock-chip:hover { background: var(--bg-hover); color: inherit; }
+
+    .clock-chip .cc-city {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .clock-chip:hover .cc-city { color: inherit; }
+
+    .clock-chip .cc-time {
+      font-weight: 700;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.5px;
+      color: inherit;
+    }
+
+    /* ── ПОГОДА — несколько городов ─────────────────────────────────── */
+    #weather-cities {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .weather-chip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 3px 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .weather-chip:hover {
+      background: var(--bg-hover);
+      color: inherit;
+    }
+    .weather-chip .wc-emoji  { font-size: 14px; }
+    .weather-chip .wc-temp   { font-weight: 600; }
+    .weather-chip .wc-remove {
+      display: none;
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--red);
+      color: #1e1e2e;
+      font-size: 9px;
+      line-height: 14px;
+      text-align: center;
+      cursor: pointer;
+      font-style: normal;
+    }
+    .weather-chip:hover .wc-remove { display: block; }
+    .weather-chip.loading .wc-temp { opacity: 0.5; }
+
+    /* Подсказка «управление в настройках» */
+    #weather-settings-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    #weather-settings-hint:hover { background: var(--bg-hover); }
+
+    /* Правая часть topbar */
+    #topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Кнопка темы */
+    #theme-btn {
+      font-size: 16px;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: inherit;
+    }
+    #theme-btn:hover { background: var(--bg-hover); }
+
+    /* Кнопка открыть приложение */
+    #open-app-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: inherit;
+      cursor: pointer;
+    }
+    #open-app-btn:hover { background: var(--bg-hover); }
+
+    /* Кнопка быстрого запуска */
+    #launcher-btn {
+      font-size: 14px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: inherit;
+      cursor: pointer;
+      line-height: 1;
+    }
+    #launcher-btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+    #launcher-btn.active { background: color-mix(in srgb, var(--accent) 18%, var(--bg-card)); border-color: var(--accent); }
+
+    /* ── РАЗВЁРНУТАЯ ПАНЕЛЬ — убрана, заменена всплывающими окнами ──── */
+    #expanded-panel {
+      display: none;
+      padding: 12px;
+      gap: 10px;
+      height: 268px;
+      overflow: hidden;
+    }
+
+    #expanded-panel.visible {
+      display: flex;
+    }
+
+    /* ── БЛОКИ КАРТОЧКИ ─────────────────────────────────────────────── */
+    .sphere-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: width 0.2s ease;
+      position: relative;
+      min-width: 120px;
+      flex-shrink: 0;
+    }
+
+    /* Состояние: сжатый (только иконка) */
+    .sphere-block.state-icon {
+      width: 52px;
+      min-width: 52px;
+    }
+
+    /* Состояние: обычный */
+    .sphere-block.state-normal {
+      width: 160px;
+    }
+
+    /* Состояние: развёрнутый */
+    .sphere-block.state-expanded {
+      width: 220px;
+    }
+
+    /* Заголовок блока */
+    .block-header {
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+      gap: 6px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .block-header:hover { background: var(--bg-hover); }
+
+    .block-icon { font-size: 16px; flex-shrink: 0; }
+
+    .block-title-wrap {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .block-name {
+      font-weight: 600;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .block-count {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .block-controls {
+      display: flex;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      width: 18px;
+      height: 18px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .ctrl-btn:hover {
+      background: var(--bg-hover);
+      color: inherit;
+    }
+
+    /* Состояние сжатый — скрываем лишнее */
+    .state-icon .block-title-wrap { display: none; }
+    .state-icon .block-controls   { display: none; }
+    .state-icon .block-header     { justify-content: center; border-bottom: none; }
+
+    /* Тело блока */
+    .block-body {
+      padding: 8px 10px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .state-icon .block-body    { display: none; }
+    .state-normal .block-body  { display: block; }
+    .state-expanded .block-body { display: block; }
+
+    /* Задача */
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 3px 0;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .task-item:hover { color: var(--accent); }
+
+    .task-cb {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 3px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+    }
+
+    .task-item.done .task-cb {
+      background: var(--green);
+      border-color: var(--green);
+      color: #1e1e2e;
+    }
+    .task-item.done .task-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-badge { font-size: 11px; flex-shrink: 0; }
+
+    /* Кнопка добавить задачу */
+    .add-task-btn {
+      width: 100%;
+      padding: 4px;
+      margin-top: 4px;
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .add-task-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── КОНТЕКСТНОЕ МЕНЮ ────────────────────────────────────────────── */
+    #context-menu {
+      position: fixed;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 9999;
+      display: none;
+      min-width: 160px;
+    }
+
+    .ctx-title {
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .ctx-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    .ctx-item {
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctx-item:hover { background: var(--bg-hover); }
+    .ctx-item.danger { color: var(--red); }
+
+    /* ── DRAG & DROP ────────────────────────────────────────────────── */
+
+    /* Топбар-блоки */
+    .topbar-block[draggable="true"] { cursor: grab; }
+    .topbar-block[draggable="true"]:active { cursor: grabbing; }
+
+    .topbar-block.dragging {
+      opacity: 0.3;
+      transform: scale(0.93);
+    }
+    .topbar-block.drag-over {
+      border-color: var(--accent);
+      border-left: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
+    }
+
+    /* Блоки развёрнутой панели */
+    .sphere-block[draggable="true"] .block-header {
+      cursor: pointer;   /* клик = раскрыть/свернуть */
+    }
+    .sphere-block[draggable="true"] .block-grip {
+      cursor: grab;      /* именно ручка = тащить */
+    }
+    .sphere-block[draggable="true"] .block-grip:active {
+      cursor: grabbing;
+    }
+
+    .sphere-block.dragging {
+      opacity: 0.3;
+      transform: scale(0.97);
+    }
+    .sphere-block.drag-over {
+      border-color: var(--accent);
+      border-left: 3px solid var(--accent);
+      box-shadow: -4px 0 12px color-mix(in srgb, var(--accent) 25%, transparent);
+    }
+
+    /* Grip-иконка в заголовке блока */
+    .block-grip {
+      font-size: 11px;
+      color: var(--border);
+      opacity: 0;
+      transition: opacity 0.15s;
+      letter-spacing: -1px;
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+    .sphere-block:hover .block-grip { opacity: 0.7; }
+
+    /* ── СКРОЛЛ ──────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── ПОМОДОРО-ТАЙМЕР ─────────────────────────────────────────────── */
+    #topbar { position: relative; }
+
+    #pomo-wrap {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: none;
+      align-items: center;
+      gap: 5px;
+      pointer-events: auto;
+    }
+    #pomo-wrap.visible { display: flex; }
+
+    #pomo-time {
+      display: inline-block;
+      font-size: 30px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 3px;
+      line-height: 1;
+      cursor: pointer;
+      color: transparent;
+      -webkit-background-clip: text;
+      background-clip: text;
+      /* background-image и background-size проставляются через JS */
+      background-size: 4px 4px;
+    }
+    #pomo-time:hover { opacity: 0.8; }
+
+    @keyframes pomo-blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    #pomo-wrap.paused #pomo-time { animation: pomo-blink 1.2s ease-in-out infinite; }
+
+    @keyframes pomo-urgent { 0%,100%{filter:brightness(1)} 50%{filter:brightness(2.2)} }
+    #pomo-wrap.urgent #pomo-time { animation: pomo-urgent 0.6s ease-in-out infinite; }
+
+    #pomo-btn {
+      font-size: 14px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: inherit;
+      cursor: pointer;
+      line-height: 1;
+    }
+    #pomo-btn:hover { background: var(--bg-hover); }
+    #pomo-btn.active {
+      border-color: #f38ba8;
+      background: color-mix(in srgb, #f38ba8 15%, var(--bg-card));
+    }
+
+    /* ── КНОПКИ ОРИЕНТАЦИИ / СКРЫТИЯ ──────────────────────────────── */
+    #orient-btn, #hide-btn {
+      -webkit-app-region: no-drag;
+      font-size: 14px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: inherit;
+      cursor: pointer;
+      line-height: 1;
+    }
+    #orient-btn:hover, #hide-btn:hover { background: var(--bg-hover); }
+
+    /* ── ВСЕ ИНТЕРАКТИВНЫЕ ЭЛЕМЕНТЫ — no-drag ──────────────────────── */
+    .topbar-block, .clock-chip, .weather-chip, .ctrl-btn,
+    .weather-chip *, #pomo-time, .add-task-btn, .task-item,
+    .ctx-item, .topbar-right > * {
+      -webkit-app-region: no-drag;
+    }
+
+    /* ── ВЕРТИКАЛЬНАЯ ОРИЕНТАЦИЯ ──────────────────────────────────── */
+    body.vertical #topbar {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      height: 100%;
+      padding: 8px 0;
+      gap: 6px;
+      overflow: hidden;             /* скролл делегируем внутренним контейнерам */
+    }
+    body.vertical #topbar-blocks {
+      flex-direction: column;
+      width: 100%;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      gap: 4px;
+      align-items: stretch;
+      min-height: 0;                /* нужен для flex + overflow */
+    }
+    body.vertical .topbar-block {
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 4px;
+      gap: 2px;
+      width: 100%;
+    }
+    body.vertical .tb-name { display: none; }
+    body.vertical .tb-count { font-size: 10px; }
+    body.vertical .tb-badge { display: none; }
+
+    body.vertical .sep { width: 80%; height: 1px; }
+
+    body.vertical #topbar-right {
+      margin-left: 0;
+      margin-top: auto;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 0 4px 4px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      max-height: 60%;              /* чтобы не вытеснял блоки сфер */
+      flex-shrink: 0;
+    }
+    body.vertical #clock-cities,
+    body.vertical #weather-cities {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      gap: 3px;
+    }
+    body.vertical #pomo-wrap {
+      position: static;
+      transform: none;
+      left: auto; top: auto;
+      margin: auto 0;                 /* растолкать в середину между блоками и кнопками */
+      flex-shrink: 0;
+      width: 100%;
+      justify-content: center;
+      container-type: inline-size;    /* нужно для cqw в шрифте */
+    }
+    /* Размер шрифта пропорционально ширине виджета:
+       на 80px  → ~18px, на 200px → ~36px, потолок 48px */
+    body.vertical #pomo-time {
+      font-size: clamp(18px, 18cqw, 48px);
+      letter-spacing: 1.5px;
+    }
+    body.vertical #weather-settings-hint { font-size: 11px; }
+    body.vertical #hidden-counter {
+      width: 100%;
+      text-align: center;
+    }
+    body.vertical #logo {
+      margin-right: 0;
+      margin-bottom: 2px;
+      text-align: center;
+    }
+
+    /* Перенос строк в чипах часов/погоды (вместо nowrap) */
+    body.vertical .clock-chip,
+    body.vertical .weather-chip {
+      white-space: normal;
+      text-align: center;
+      justify-content: center;
+      width: 100%;
+    }
+    body.vertical .clock-chip .cc-city,
+    body.vertical .weather-chip .wc-emoji {
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.2;
+    }
+
+    /* ── КНОПКА ПОМОЩИ ─────────────────────────────────────────────────────── */
+    .help-btn {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px; font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.55;
+      transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+      -webkit-app-region: no-drag;
+      padding: 0; line-height: 1;
+    }
+    .help-btn:hover { opacity: 1; background: var(--bg-hover); color: inherit; border-color: var(--accent); }
+
+    .help-overlay {
+      position: fixed; inset: 0;
+      background: transparent;
+      z-index: 2000;
+      display: none;
+      padding: 0;
+      pointer-events: none;
+    }
+    .help-overlay.open { display: block; }
+    .help-modal {
+      position: absolute;
+      bottom: 58px; right: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 320px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+      display: flex; flex-direction: column;
+      pointer-events: auto;
+    }
+    body.vertical .help-modal {
+      bottom: auto; top: 8px; right: 62px;
+      width: 280px;
+    }
+    .help-modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .help-modal-title { font-weight: 700; font-size: 13px; }
+    .help-modal-close {
+      width: 24px; height: 24px; border: none; border-radius: 6px;
+      background: transparent; color: var(--text-muted);
+      font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .help-modal-close:hover { background: var(--bg-hover); color: inherit; }
+    .help-modal-body {
+      padding: 12px 14px;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    body.vertical .help-modal-body { max-height: none; }
+    .help-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .help-list li { font-size: 12px; line-height: 1.5; }
+    .help-list li strong { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body class="dark">
+
+<!-- ── ВЕРХНЯЯ ПОЛОСА ──────────────────────────────────────────────────── -->
+<div id="topbar">
+  <span id="logo">🧠</span>
+  <div class="sep"></div>
+  <!-- Миниатюры блоков (генерируются JS) -->
+  <div id="topbar-blocks"></div>
+  <span id="hidden-counter">+0 скрыто</span>
+
+  <!-- Таймер Помодоро: в горизонтали position:absolute поверх всего,
+       в вертикали — между блоками сфер и кнопками (column-порядок DOM) -->
+  <div id="pomo-wrap" class="countdown">
+    <span id="pomo-time">25:00</span>
+  </div>
+
+  <div id="topbar-right">
+    <!-- Часы городов (управление в Настройках приложения) -->
+    <div id="clock-cities"></div>
+    <div class="sep" id="clock-sep" style="display:none"></div>
+    <!-- Чипы погоды (до 5 городов, управление в Настройках приложения) -->
+    <div id="weather-cities"></div>
+    <span id="weather-settings-hint" title="Добавить города — Приложение → Настройки">🌡️</span>
+    <button id="pomo-btn" title="Помодоро-таймер">⏱</button>
+    <button id="launcher-btn" title="Быстрый запуск">🚀</button>
+    <button id="orient-btn" title="Сменить ориентацию">↕</button>
+    <button id="hide-btn"   title="Скрыть в трей">✕</button>
+    <button id="open-app-btn">⊞ Приложение</button>
+    <button id="theme-btn">☀️</button>
+  </div>
+</div>
+
+<!-- ── КОНТЕКСТНОЕ МЕНЮ ────────────────────────────────────────────────── -->
+<div id="context-menu">
+  <div class="ctx-title" id="ctx-sphere-name">Сфера</div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" onclick="hideBlock('today')">👁 Скрыть до конца дня</div>
+  <div class="ctx-item" onclick="hideBlock('3h')">⏱ Скрыть на 3 часа</div>
+  <div class="ctx-item" onclick="hideBlock('forever')">∞ Скрыть навсегда</div>
+</div>
+
+<!-- Модал помощи: виджет -->
+<div id="help-panel" class="help-overlay" data-help-id="panel">
+  <div class="help-modal">
+    <div class="help-modal-header">
+      <span class="help-modal-title">🧠 Виджет-панель</span>
+      <button class="help-modal-close">✕</button>
+    </div>
+    <div class="help-modal-body">
+      <ul class="help-list">
+        <li><strong>Миниатюры сфер</strong> — клик открывает главное окно на этой сфере. Правый клик — временно скрыть.</li>
+        <li><strong>⏱ Помидоро</strong> — таймер на рабочий интервал. Клик открывает управление.</li>
+        <li><strong>🚀 Быстрый запуск</strong> — группы приложений, ссылок и команд.</li>
+        <li><strong>↕ Ориентация</strong> — переключить панель горизонтально / вертикально.</li>
+        <li><strong>✕ Скрыть</strong> — свернуть панель в трей. Приложение продолжает работать.</li>
+        <li><strong>⊞ Приложение</strong> — открыть главное окно.</li>
+        <li><strong>? Помощь</strong> — открывает это окошко с пояснениями по элементам виджета.</li>
+        <li><strong>Погода и часы</strong> — города настраиваются в «Приложение → Настройки».</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron')
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;')
+}
+
+// ── ДАННЫЕ СФЕР ────────────────────────────────────────────────────────────
+// Список сфер грузится из data/spheres.json через IPC (loadSpheresFromFile()).
+// Задачи загружаются отдельно из data/tasks/*.json через IPC (tasks: [])
+let spheres = []
+
+// Загрузить список сфер из data/spheres.json
+async function loadSpheresFromFile() {
+  try {
+    const list = await ipcRenderer.invoke('spheres:load')
+    if (Array.isArray(list)) {
+      spheres.splice(0, spheres.length, ...list.map(s => ({ ...s, tasks: [] })))
+    }
+  } catch(e) {
+    console.warn('Ошибка загрузки сфер:', e)
+  }
+}
+
+// Сохранить текущий порядок/конфигурацию сфер в data/spheres.json
+async function saveSpheresToFile() {
+  try {
+    await ipcRenderer.invoke('spheres:save', spheres.map(({ id, icon, name, visible }) => ({ id, icon, name, visible })))
+  } catch(e) {
+    console.warn('Ошибка сохранения сфер:', e)
+  }
+}
+
+// Применить список сфер, пришедший из main process, сохранив уже загруженные задачи
+function applySpheresUpdate(list) {
+  if (!Array.isArray(list)) return
+  const byId = new Map(spheres.map(s => [s.id, s]))
+  const merged = list.map(cfg => {
+    const existing = byId.get(cfg.id)
+    return { id: cfg.id, icon: cfg.icon, name: cfg.name, visible: cfg.visible, tasks: existing ? existing.tasks : [] }
+  })
+  spheres.splice(0, spheres.length, ...merged)
+}
+
+// Загрузить задачи всех сфер из JSON-файлов
+async function loadTasksFromFiles() {
+  try {
+    const allTasks = await ipcRenderer.invoke('tasks:load-all')
+    spheres.forEach(s => {
+      if (Array.isArray(allTasks[s.id])) s.tasks = allTasks[s.id]
+    })
+  } catch(e) {
+    console.warn('Ошибка загрузки задач:', e)
+  }
+}
+
+// Сохранить задачи одной сферы в JSON
+async function saveTasksToFile(sphereId) {
+  const sphere = spheres.find(s => s.id === sphereId)
+  if (!sphere) return
+  try {
+    await ipcRenderer.invoke('tasks:save', { sphereId, tasks: sphere.tasks })
+  } catch(e) {
+    console.warn('Ошибка сохранения задач:', e)
+  }
+}
+
+// Когда другое окно изменило задачи — принять обновление и перерисовать
+ipcRenderer.on('tasks:updated', (event, { sphereId, tasks }) => {
+  const sphere = spheres.find(s => s.id === sphereId)
+  if (sphere) {
+    sphere.tasks = tasks
+    renderTopbar()
+  }
+})
+
+// Когда другое окно изменило список сфер — принять обновление и перерисовать
+ipcRenderer.on('spheres:updated', (event, { spheres: list }) => {
+  applySpheresUpdate(list)
+  renderTopbar()
+})
+
+// ── DRAG & DROP — состояние ────────────────────────────────────────────────
+let dragSrcId = null
+
+// ── СОСТОЯНИЕ ПРИЛОЖЕНИЯ ──────────────────────────────────────────────────
+const state = {
+  theme:          'dark',
+  activeSphere:   null,   // ID сферы с открытым окошком
+  // Скрытые блоки: id → { until: Date | 'forever' }
+  hiddenBlocks:   {},
+  activeCtxBlock: null,
+  orientation:    'horizontal',  // дублируем с main для быстрого первого пейнта
+}
+
+// ── LOCALSTORAGE ──────────────────────────────────────────────────────────
+const PANEL_STORAGE_KEY = 'panel_assistant_v1'
+
+function saveToStorage() {
+  try {
+    // Сохраняем только СВОЁ — не перезаписываем clockCities/weatherCities от других окон.
+    // Порядок/конфигурация сфер больше не хранится тут — она в data/spheres.json.
+    const existing = JSON.parse(localStorage.getItem(PANEL_STORAGE_KEY) || '{}')
+    localStorage.setItem(PANEL_STORAGE_KEY, JSON.stringify({
+      ...existing,
+      theme: state.theme,
+    }))
+  } catch(e) {}
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(PANEL_STORAGE_KEY)
+    if (!raw) return
+    const data = JSON.parse(raw)
+
+    // Тема — НЕ перезаписываем классы ориентации (vertical/horizontal)
+    if (data.theme) {
+      state.theme = data.theme
+      const cur = document.body.className.split(/\s+/).filter(c => c === 'vertical' || c === 'horizontal')
+      document.body.className = [data.theme, ...cur].join(' ')
+      document.getElementById('theme-btn').textContent =
+        data.theme === 'dark' ? '☀️' : '🌙'
+    }
+  } catch(e) {}
+}
+
+// ── РЕНДЕР TOPBAR ─────────────────────────────────────────────────────────
+function renderTopbar() {
+  const container = document.getElementById('topbar-blocks')
+  container.innerHTML = ''
+
+  let hiddenCount = 0
+
+  spheres.forEach(s => {
+    if (isHidden(s.id)) { hiddenCount++; return }
+
+    const done  = s.tasks.filter(t => t.done).length
+    const total = s.tasks.length
+    const urgent = s.tasks.find(t => !t.done && t.badge === '🔴')
+    const warn   = s.tasks.find(t => !t.done && t.badge === '⚠️')
+
+    const badge = urgent ? '🔴' : warn ? '⚠️' : done === total ? '✓' : ''
+
+    const el = document.createElement('div')
+    el.className = `topbar-block${state.activeSphere === s.id ? ' active' : ''}`
+    el.dataset.id = s.id
+    el.setAttribute('draggable', 'true')
+    el.innerHTML = `
+      <span class="tb-icon">${escHtml(s.icon)}</span>
+      <span class="tb-name">${escHtml(s.name)}</span>
+      <span class="tb-count">${done}/${total}</span>
+      ${badge ? `<span class="tb-badge">${badge}</span>` : ''}
+    `
+    el.addEventListener('contextmenu', e => openCtxMenu(e, s.id))
+
+    // ── Клик — открыть окно агента ──────────────────────────────────────
+    el.addEventListener('click', (e) => {
+      if (dragSrcId) return  // игнорируем клик после drag
+      const rect = el.getBoundingClientRect()
+      const screenX = window.screenX + rect.left + rect.width / 2
+      ipcRenderer.send('agent-window:open', {
+        sphereId: s.id,
+        name:     s.name,
+        icon:     s.icon,
+        x:        Math.round(screenX),
+      })
+      // Тогл активного состояния локально
+      state.activeSphere = state.activeSphere === s.id ? null : s.id
+      renderTopbar()
+    })
+
+    // ── Drag & Drop (топбар) ────────────────────────────────────────────
+    el.addEventListener('dragstart', e => {
+      dragSrcId = s.id
+      e.dataTransfer.effectAllowed = 'move'
+      requestAnimationFrame(() => el.classList.add('dragging'))
+    })
+    el.addEventListener('dragend', () => {
+      el.classList.remove('dragging')
+      document.querySelectorAll('.topbar-block.drag-over')
+        .forEach(c => c.classList.remove('drag-over'))
+      dragSrcId = null
+    })
+    el.addEventListener('dragover', e => {
+      e.preventDefault()
+      if (dragSrcId && dragSrcId !== s.id) el.classList.add('drag-over')
+    })
+    el.addEventListener('dragleave', e => {
+      if (!el.contains(e.relatedTarget)) el.classList.remove('drag-over')
+    })
+    el.addEventListener('drop', e => {
+      e.preventDefault()
+      el.classList.remove('drag-over')
+      if (!dragSrcId || dragSrcId === s.id) return
+      const fromIdx = spheres.findIndex(sp => sp.id === dragSrcId)
+      const toIdx   = spheres.findIndex(sp => sp.id === s.id)
+      if (fromIdx === -1 || toIdx === -1) return
+      const [moved] = spheres.splice(fromIdx, 1)
+      spheres.splice(toIdx, 0, moved)
+      renderTopbar()
+      saveSpheresToFile()
+    })
+
+    container.appendChild(el)
+  })
+
+  // Счётчик скрытых
+  const counter = document.getElementById('hidden-counter')
+  if (hiddenCount > 0) {
+    counter.style.display = 'flex'
+    counter.textContent = `+${hiddenCount} скрыто`
+  } else {
+    counter.style.display = 'none'
+  }
+}
+
+// ── СКРЫТИЕ БЛОКОВ ────────────────────────────────────────────────────────
+function isHidden(id) {
+  const h = state.hiddenBlocks[id]
+  if (!h) return false
+  if (h.until === 'forever') return true
+  if (new Date() < h.until) return true
+  delete state.hiddenBlocks[id]
+  return false
+}
+
+function hideBlock(mode) {
+  const id = state.activeCtxBlock
+  if (!id) return
+  closeCtxMenu()
+
+  if (mode === 'today') {
+    const end = new Date(); end.setHours(23, 59, 59, 0)
+    state.hiddenBlocks[id] = { until: end }
+  } else if (mode === '3h') {
+    const end = new Date(Date.now() + 3 * 60 * 60 * 1000)
+    state.hiddenBlocks[id] = { until: end }
+  } else if (mode === 'forever') {
+    state.hiddenBlocks[id] = { until: 'forever' }
+  }
+
+  renderTopbar()
+}
+
+// ── КОНТЕКСТНОЕ МЕНЮ ──────────────────────────────────────────────────────
+function openCtxMenu(e, sphereId) {
+  e.preventDefault()
+  state.activeCtxBlock = sphereId
+  const sphere = spheres.find(s => s.id === sphereId)
+  document.getElementById('ctx-sphere-name').textContent = `${sphere.icon} ${sphere.name}`
+  const menu = document.getElementById('context-menu')
+  menu.style.display = 'block'
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px'
+  menu.style.top  = e.clientY + 'px'
+}
+
+function closeCtxMenu() {
+  document.getElementById('context-menu').style.display = 'none'
+  state.activeCtxBlock = null
+}
+
+document.addEventListener('click', closeCtxMenu)
+
+// ── СИНХРОНИЗАЦИЯ АКТИВНОЙ СФЕРЫ ─────────────────────────────────────────
+// Main сообщает какая сфера открыта (или закрыта)
+ipcRenderer.on('agent-window:opened', (event, { sphereId }) => {
+  state.activeSphere = sphereId
+  renderTopbar()
+})
+ipcRenderer.on('agent-window:closed', () => {
+  state.activeSphere = null
+  renderTopbar()
+})
+
+// ── ТЕМА ─────────────────────────────────────────────────────────────────
+document.getElementById('theme-btn').addEventListener('click', (e) => {
+  e.stopPropagation()
+  state.theme = state.theme === 'dark' ? 'light' : 'dark'
+  // Сохраняем классы ориентации при смене темы
+  const cur = document.body.className.split(/\s+/).filter(c => c === 'vertical' || c === 'horizontal')
+  document.body.className = [state.theme, ...cur].join(' ')
+  document.getElementById('theme-btn').textContent = state.theme === 'dark' ? '☀️' : '🌙'
+  saveToStorage()
+})
+
+// ── ОТКРЫТЬ ГЛАВНОЕ ПРИЛОЖЕНИЕ ────────────────────────────────────────────
+document.getElementById('open-app-btn').addEventListener('click', (e) => {
+  e.stopPropagation()
+  ipcRenderer.send('open-main-window')
+})
+
+// ── БЫСТРЫЙ ЗАПУСК ────────────────────────────────────────────────────────
+let launcherOpen = false
+
+document.getElementById('launcher-btn').addEventListener('click', (e) => {
+  e.stopPropagation()
+  if (launcherOpen) {
+    ipcRenderer.send('launcher:close-manager')
+  } else {
+    ipcRenderer.send('launcher:open-manager')
+  }
+  launcherOpen = !launcherOpen
+  document.getElementById('launcher-btn').classList.toggle('active', launcherOpen)
+})
+
+// Если менеджер закрыт по крестику — сбрасываем кнопку
+ipcRenderer.on('launcher:manager-closed', () => {
+  launcherOpen = false
+  document.getElementById('launcher-btn').classList.remove('active')
+})
+
+// ── ЧАСЫ ГОРОДОВ ─────────────────────────────────────────────────────────
+function getClockCities() {
+  try {
+    const raw = localStorage.getItem('panel_assistant_v1')
+    if (raw) return JSON.parse(raw).clockCities || []
+  } catch(e) {}
+  return []
+}
+
+function renderClockChips() {
+  const container = document.getElementById('clock-cities')
+  const sep       = document.getElementById('clock-sep')
+  if (!container) return
+
+  const cities = getClockCities()
+  container.innerHTML = ''
+
+  cities.forEach(({ name, tz }) => {
+    try {
+      const time = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: tz,
+        hour:   '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date())
+
+      const chip = document.createElement('div')
+      chip.className = 'clock-chip'
+      chip.title = `${name} (${tz})\nКлик — обновить`
+      chip.innerHTML = `
+        <span class="cc-city">${escHtml(name)}</span>
+        <span class="cc-time">${time}</span>
+      `
+      chip.addEventListener('click', () => renderClockChips())
+      container.appendChild(chip)
+    } catch(e) {
+      console.warn('Ошибка часового пояса:', tz, e)
+    }
+  })
+
+  // Разделитель между часами и погодой
+  sep.style.display = cities.length > 0 ? 'block' : 'none'
+}
+
+// Обновление каждую минуту + при смене секунды на 0
+function startClock() {
+  renderClockChips()
+  const now = new Date()
+  const msToNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds()
+  setTimeout(() => {
+    renderClockChips()
+    setInterval(renderClockChips, 60_000)
+  }, msToNextMinute)
+}
+
+// Обновляем когда настройки изменились
+ipcRenderer.on('panel:clocks-updated', () => renderClockChips())
+window.addEventListener('storage', e => {
+  if (e.key === 'panel_assistant_v1') renderClockChips()
+})
+
+// ── ПОГОДА — до 5 городов в топбаре ──────────────────────────────────────
+const weatherCache = {}  // city → { emoji, temp, full }
+
+function parseWeatherText(text) {
+  const parts  = text.split(',').map(s => s.trim())
+  const tokens = (parts[0] || '').split(/\s+/).filter(Boolean)
+  if (tokens.length >= 2) {
+    return {
+      emoji: tokens.slice(0, -1).join(' '),
+      temp:  tokens[tokens.length - 1],
+      full:  text,
+    }
+  }
+  return { emoji: '🌡️', temp: parts[0] || '—', full: text }
+}
+
+function getWeatherCities() {
+  const cities = []
+  try {
+    // Основной город из главного приложения
+    const main = localStorage.getItem('ai_assistant_v1')
+    if (main) {
+      const city = (JSON.parse(main).weatherCity || '').trim()
+      if (city) cities.push({ city, primary: true })
+    }
+    // Дополнительные города из настроек панели
+    const panel = localStorage.getItem('panel_assistant_v1')
+    if (panel) {
+      const extra = JSON.parse(panel).weatherCities || []
+      extra.forEach(c => { if (c) cities.push({ city: c, primary: false }) })
+    }
+  } catch(e) {}
+  return cities.slice(0, 5)
+}
+
+async function fetchOneCity(city) {
+  try {
+    const result = await ipcRenderer.invoke('weather:fetch', city)
+    if (result.success) weatherCache[city] = parseWeatherText(result.weather)
+    else weatherCache[city] = { emoji: '⚠️', temp: '', full: 'Ошибка' }
+  } catch(e) {
+    weatherCache[city] = { emoji: '⚠️', temp: '', full: 'Нет связи' }
+  }
+  renderWeatherChips()
+}
+
+function renderWeatherChips() {
+  const container = document.getElementById('weather-cities')
+  const hint      = document.getElementById('weather-settings-hint')
+  if (!container) return
+
+  const cities = getWeatherCities()
+  container.innerHTML = ''
+
+  cities.forEach(({ city, primary }) => {
+    const cached = weatherCache[city]
+    const chip   = document.createElement('button')
+    chip.className = `weather-chip${cached ? '' : ' loading'}`
+    chip.title = cached ? `${city}: ${cached.full}` : city
+    chip.innerHTML = `
+      <span class="wc-emoji">${escHtml(cached ? cached.emoji : '🌡️')}</span>
+      <span class="wc-temp">${escHtml(cached ? cached.temp : '…')}</span>
+    `
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation()
+      chip.classList.add('loading')
+      fetchOneCity(city)
+    })
+    container.appendChild(chip)
+  })
+
+  // Показываем подсказку только если городов нет совсем
+  hint.style.display = cities.length === 0 ? 'flex' : 'none'
+}
+
+async function refreshAllWeather() {
+  renderWeatherChips()  // сначала показать заглушки
+  const cities = getWeatherCities()
+  for (const { city } of cities) {
+    fetchOneCity(city)  // не ждём — обновляет UI по мере получения
+  }
+}
+
+// Когда настройки главного или вспомогательных городов изменились
+ipcRenderer.on('panel:cities-updated', () => refreshAllWeather())
+window.addEventListener('storage', e => {
+  if (e.key === 'ai_assistant_v1' || e.key === 'panel_assistant_v1') refreshAllWeather()
+})
+
+// ── ПОМОДОРО-ТАЙМЕР ───────────────────────────────────────────────────────
+const POMO_KEY = 'pomo_v1'
+
+let pomoState = {
+  total:     25 * 60,
+  remaining: 25 * 60,
+  elapsed:   0,
+  status:    'idle',   // idle | running | paused
+  mode:      'countdown', // countdown | countup
+  note:      '',       // заметка для финального popup
+}
+let pomoInterval = null
+
+function pomoFmt(s) {
+  const m = Math.floor(s / 60), sec = s % 60
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
+}
+
+function pomoColor() {
+  const light = document.body.classList.contains('light')
+  return pomoState.mode === 'countup'
+    ? (light ? '#40a02b' : '#a6e3a1')
+    : (light ? '#d20f39' : '#f38ba8')
+}
+
+function updatePomoDisplay() {
+  const wrap   = document.getElementById('pomo-wrap')
+  const timeEl = document.getElementById('pomo-time')
+  const btn    = document.getElementById('pomo-btn')
+  if (!wrap || !timeEl) return
+
+  const isCountup = pomoState.mode === 'countup'
+  const idleCountdown = !isCountup && pomoState.status === 'idle' && pomoState.remaining === pomoState.total
+  const idleCountup   =  isCountup && pomoState.status === 'idle' && pomoState.elapsed === 0
+
+  wrap.classList.toggle('visible', !(idleCountdown || idleCountup))
+  wrap.classList.toggle('paused',  pomoState.status === 'paused')
+  wrap.classList.toggle('urgent',  !isCountup && pomoState.status === 'running' && pomoState.remaining <= 10)
+  btn.classList.toggle('active',   pomoState.status === 'running')
+
+  timeEl.textContent = isCountup ? pomoFmt(pomoState.elapsed) : pomoFmt(pomoState.remaining)
+
+  // Цвет + точечный эффект — напрямую через style (надёжнее чем CSS-классы)
+  const col = pomoColor()
+  timeEl.style.backgroundImage = `radial-gradient(circle, ${col} 1.5px, transparent 1.5px)`
+
+  try { localStorage.setItem(POMO_KEY, JSON.stringify(pomoState)) } catch(e) {}
+}
+
+function broadcastPomoState() {
+  ipcRenderer.send('pomo:state-update', { ...pomoState })
+}
+
+function pomoTick() {
+  if (pomoState.status !== 'running') return
+  if (pomoState.mode === 'countup') {
+    pomoState.elapsed++
+    updatePomoDisplay(); broadcastPomoState()
+    if (pomoState.elapsed >= pomoState.total) {
+      clearInterval(pomoInterval); pomoInterval = null
+      pomoState.status = 'done'
+      updatePomoDisplay(); broadcastPomoState()
+      ipcRenderer.send('pomo:done', { mode: 'countup', seconds: pomoState.elapsed, note: pomoState.note })
+    }
+  } else {
+    pomoState.remaining--
+    updatePomoDisplay(); broadcastPomoState()
+    if (pomoState.remaining <= 0) {
+      clearInterval(pomoInterval); pomoInterval = null
+      pomoState.status = 'done'
+      updatePomoDisplay(); broadcastPomoState()
+      ipcRenderer.send('pomo:done', { mode: 'countdown', seconds: pomoState.total, note: pomoState.note })
+    }
+  }
+}
+
+// Команды из всплывающего окна
+ipcRenderer.on('pomo:cmd', (_, cmd) => {
+  if (cmd.action === 'set') {
+    clearInterval(pomoInterval); pomoInterval = null
+    pomoState.total     = cmd.seconds
+    pomoState.remaining = cmd.seconds
+    pomoState.elapsed   = 0
+    pomoState.status    = 'idle'
+  } else if (cmd.action === 'set-mode') {
+    clearInterval(pomoInterval); pomoInterval = null
+    pomoState.mode      = cmd.mode
+    pomoState.remaining = pomoState.total
+    pomoState.elapsed   = 0
+    pomoState.status    = 'idle'
+  } else if (cmd.action === 'start') {
+    if (cmd.seconds && Number(cmd.seconds) > 0) {
+      pomoState.total     = Number(cmd.seconds)
+      pomoState.remaining = Number(cmd.seconds)
+      pomoState.elapsed   = 0
+      pomoState.mode      = 'countdown'
+    }
+    if (cmd.note !== undefined) pomoState.note = String(cmd.note || '')
+    if (pomoState.status !== 'running') {
+      pomoState.status = 'running'
+      clearInterval(pomoInterval)
+      pomoInterval = setInterval(pomoTick, 1000)
+    }
+  } else if (cmd.action === 'pause') {
+    if (pomoState.status === 'running') {
+      pomoState.status = 'paused'
+      clearInterval(pomoInterval); pomoInterval = null
+    }
+  } else if (cmd.action === 'set-note') {
+    pomoState.note = String(cmd.note || '')
+  } else if (cmd.action === 'reset') {
+    clearInterval(pomoInterval); pomoInterval = null
+    pomoState.remaining = pomoState.total
+    pomoState.elapsed   = 0
+    pomoState.status    = 'idle'
+  } else if (cmd.action === 'dismiss') {
+    // Пользователь нажал OK в попапе «Время вышло»
+    clearInterval(pomoInterval); pomoInterval = null
+    pomoState.remaining = pomoState.total
+    pomoState.elapsed   = 0
+    pomoState.status    = 'idle'
+    pomoState.note      = ''
+  }
+  updatePomoDisplay(); broadcastPomoState()
+})
+
+// Попап запросил актуальное состояние
+ipcRenderer.on('pomo:broadcast-state', () => broadcastPomoState())
+
+// Клик на цифры или кнопку — открывает всплывающее окно
+document.getElementById('pomo-btn').addEventListener('click', e => {
+  e.stopPropagation()
+  ipcRenderer.send('pomo:open-popup')
+  broadcastPomoState()
+})
+document.getElementById('pomo-time').addEventListener('click', e => {
+  e.stopPropagation()
+  ipcRenderer.send('pomo:open-popup')
+  broadcastPomoState()
+})
+
+// Восстановление паузы после перезапуска
+;(function restorePomo() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POMO_KEY) || '{}')
+    if (saved.mode) pomoState.mode = saved.mode
+    if (saved.total) pomoState.total = saved.total
+    if (saved.status === 'paused') {
+      pomoState = { ...pomoState, ...saved, status: 'paused' }
+      updatePomoDisplay()
+    }
+  } catch(e) {}
+})()
+
+// ── ОРИЕНТАЦИЯ ПАНЕЛИ ────────────────────────────────────────────────────
+function applyOrientation(orientation) {
+  state.orientation = orientation
+  document.body.classList.toggle('vertical',   orientation === 'vertical')
+  document.body.classList.toggle('horizontal', orientation === 'horizontal')
+  // Иконка кнопки = "куда переключит"
+  const btn = document.getElementById('orient-btn')
+  if (btn) btn.textContent = orientation === 'vertical' ? '↔' : '↕'
+}
+
+document.getElementById('orient-btn').addEventListener('click', (e) => {
+  e.stopPropagation()
+  const next = state.orientation === 'vertical' ? 'horizontal' : 'vertical'
+  ipcRenderer.send('panel:set-orientation', next)
+  // main пришлёт panel:orientation-changed — там применится окончательно
+})
+
+// ── СКРЫТЬ В ТРЕЙ ────────────────────────────────────────────────────────
+document.getElementById('hide-btn').addEventListener('click', (e) => {
+  e.stopPropagation()
+  ipcRenderer.send('panel:hide')
+})
+
+// Main прислал актуальное состояние (или при смене ориентации)
+ipcRenderer.on('panel:orientation-changed', (_, orientation) => {
+  applyOrientation(orientation)
+})
+
+// Main прислал начальное состояние при старте
+ipcRenderer.on('panel:initial-state', (_, { orientation }) => {
+  applyOrientation(orientation || 'horizontal')
+})
+
+// ── ПОМОЩЬ ПО БЛОКАМ ───────────────────────────────────────────────────────
+function initHelpButtons() {
+  document.querySelectorAll('.help-btn[data-help]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const id = btn.dataset.help
+      const overlay = document.querySelector(`.help-overlay[data-help-id="${id}"]`)
+      if (overlay) overlay.classList.add('open')
+    })
+  })
+  document.querySelectorAll('.help-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay || e.target.classList.contains('help-modal-close')) {
+        overlay.classList.remove('open')
+      }
+    })
+  })
+}
+initHelpButtons()
+
+// ── ИНИЦИАЛИЗАЦИЯ ─────────────────────────────────────────────────────────
+;(async () => {
+  loadFromStorage()            // ← тема
+  await loadSpheresFromFile()  // ← список сфер из data/spheres.json
+  await loadTasksFromFiles()   // ← задачи из data/tasks/*.json
+  // Дефолт ориентации до прихода main (если ответ задержится)
+  if (!state.orientation) applyOrientation('horizontal')
+  // Запросить актуальное состояние у main
+  ipcRenderer.send('panel:request-initial-state')
+  renderTopbar()
+  startClock()                 // ← часы при старте
+  refreshAllWeather()          // ← погода при старте
+})()
+</script>
+</body>
+</html>

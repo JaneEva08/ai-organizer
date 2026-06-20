@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:;">
+  <title>Агент</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px; overflow: hidden; user-select: none;
+      border-radius: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100vh;
+    }
+
+    body.dark {
+      background: #1e1e2e; color: #cdd6f4;
+      --bg-card: #2a2a3e; --bg-hover: #313244; --border: #45475a;
+      --accent: #cba6f7; --green: #a6e3a1; --red: #f38ba8;
+      --yellow: #f9e2af; --orange: #fab387; --text-muted: #6c7086; --blue: #89b4fa;
+    }
+    body.light {
+      background: #eff1f5; color: #4c4f69;
+      --bg-card: #ffffff; --bg-hover: #e6e9ef; --border: #ccd0da;
+      --accent: #8839ef; --green: #40a02b; --red: #d20f39;
+      --yellow: #df8e1d; --orange: #fe640b; --text-muted: #9ca0b0; --blue: #1e66f5;
+    }
+
+    /* ── ШАПКА ── */
+    #win-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 10px 8px; border-bottom: 1px solid var(--border);
+      -webkit-app-region: drag; background: var(--bg-card);
+      border-radius: 12px 12px 0 0; flex-shrink: 0;
+    }
+    #win-icon { font-size: 17px; }
+    #win-name { font-weight: 700; font-size: 13px; flex: 1; }
+    #win-counter { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+    .hdr-btn {
+      -webkit-app-region: no-drag;
+      width: 22px; height: 22px; border: none; border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-muted);
+      cursor: pointer; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .hdr-btn:hover { background: var(--border); color: inherit; }
+    #close-btn:hover { background: var(--red); color: #1e1e2e; }
+    #settings-btn.active { background: var(--accent); color: #1e1e2e; }
+
+    /* ── ПАНЕЛЬ «МОИ ЗАДАЧИ» ── */
+    #panel-my {
+      display: flex; flex-direction: column; flex: 1; min-height: 0;
+    }
+    #filter-row {
+      display: flex; gap: 5px; padding: 6px 10px 5px;
+      border-bottom: 1px solid var(--border); background: var(--bg-card);
+      flex-shrink: 0; -webkit-app-region: no-drag;
+    }
+    .f-chip {
+      padding: 3px 9px; border-radius: 20px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted);
+      font-size: 11px; font-family: inherit; cursor: pointer; white-space: nowrap;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .f-chip:hover { background: var(--bg-hover); color: inherit; }
+    .f-chip.on[data-cat="today"]   { background: color-mix(in srgb,var(--blue) 18%,var(--bg-card)); border-color:var(--blue); color:var(--blue); font-weight:600; }
+    .f-chip.on[data-cat="current"] { background: color-mix(in srgb,var(--accent) 18%,var(--bg-card)); border-color:var(--accent); color:var(--accent); font-weight:600; }
+    .f-chip.on[data-cat="overdue"] { background: color-mix(in srgb,var(--red) 18%,var(--bg-card)); border-color:var(--red); color:var(--red); font-weight:600; }
+
+    #task-list { flex: 1; overflow-y: auto; padding: 4px 0; min-height: 0; }
+
+    .section-hdr {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.5px; color: var(--text-muted); padding: 7px 16px 3px;
+    }
+
+    .task-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 5px 10px 5px 16px; transition: background 0.12s;
+    }
+    .task-item:hover { background: var(--bg-hover); }
+    .task-cb {
+      width: 16px; height: 16px; margin-top: 1px; border: 2px solid var(--border);
+      border-radius: 4px; flex-shrink: 0; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; font-size: 10px;
+    }
+    .task-item.done .task-cb { background: var(--green); border-color: var(--green); color: #1e1e2e; }
+    .task-body { flex: 1; min-width: 0; cursor: pointer; }
+    .task-text { font-size: 12px; line-height: 1.4; word-break: break-word; }
+    .task-item.done .task-text { text-decoration: line-through; color: var(--text-muted); }
+    .task-timing { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .dl-ok { color:var(--text-muted); } .dl-soon { color:var(--yellow); }
+    .dl-urgent { color:var(--orange); font-weight:600; } .dl-over { color:var(--red); font-weight:600; }
+
+    .task-actions { display: none; gap: 2px; flex-shrink: 0; margin-top: 1px; }
+    .task-item:hover .task-actions { display: flex; }
+    .t-act {
+      width: 20px; height: 20px; border: none; border-radius: 4px;
+      background: transparent; color: var(--text-muted); cursor: pointer; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .t-act:hover { background: var(--border); color: inherit; }
+    .t-act.del:hover { background: var(--red); color: #1e1e2e; }
+
+    /* Инлайн-редактирование */
+    .task-edit-row {
+      padding: 8px 12px 8px 16px; display: flex; flex-direction: column; gap: 5px;
+      border-left: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 5%, var(--bg-card));
+    }
+    .edit-text-input {
+      width: 100%; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--accent);
+      background: var(--bg-card); color: inherit; font-size: 12px; font-family: inherit; outline: none;
+    }
+    .edit-timing-select, .edit-deadline-input, .edit-monthday-input {
+      width: 100%; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit; font-size: 12px; font-family: inherit; outline: none; cursor: pointer;
+    }
+    .edit-timing-select:focus,.edit-deadline-input:focus,.edit-monthday-input:focus { border-color: var(--accent); }
+    .edit-timing-extra { display: flex; flex-direction: column; gap: 5px; }
+    .edit-weekday-picker { display: flex; gap: 3px; }
+    .edit-actions { display: flex; gap: 5px; }
+    .edit-save-btn {
+      flex:1; padding: 4px 8px; border-radius: 7px; border: none;
+      background: var(--accent); color: #1e1e2e; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .edit-cancel-btn {
+      padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer;
+    }
+    .edit-save-btn:hover { opacity: 0.85; }
+    .edit-cancel-btn:hover { background: var(--bg-hover); color: inherit; }
+
+    .wd-row { display: flex; gap: 3px; }
+    .wd-btn {
+      flex: 1; height: 26px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-muted);
+      font-size: 11px; cursor: pointer; font-family: inherit;
+    }
+    .wd-btn.on { background: var(--accent); border-color: var(--accent); color: #1e1e2e; font-weight: 600; }
+
+    /* ── НАСТРОЙКИ ── */
+    #settings-panel {
+      display: none; flex-direction: column; flex: 1; overflow-y: auto;
+      padding: 12px; gap: 6px; min-height: 0;
+    }
+    #settings-panel.open { display: flex; }
+    .sg-title {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      color: var(--text-muted); letter-spacing: 0.6px; margin-bottom: 4px;
+    }
+    .s-row {
+      display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px;
+      border-radius: 8px; cursor: pointer; border: 1px solid transparent;
+    }
+    .s-row:hover { background: var(--bg-hover); }
+    .s-row.sel { background: color-mix(in srgb,var(--accent) 10%,var(--bg-card)); border-color: color-mix(in srgb,var(--accent) 35%,transparent); }
+    .s-radio { width:14px; height:14px; border-radius:50%; margin-top:1px; border:2px solid var(--border); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+    .s-row.sel .s-radio { border-color:var(--accent); background:var(--accent); }
+    .s-row.sel .s-radio::after { content:''; width:5px; height:5px; border-radius:50%; background:#1e1e2e; }
+    .s-label { font-size:12px; font-weight:500; }
+    .s-desc  { font-size:10px; color:var(--text-muted); margin-top:1px; }
+
+    /* ── ФОРМА ДОБАВЛЕНИЯ ── */
+    #add-my-area {
+      padding: 7px 10px 10px; border-top: 1px solid var(--border);
+      flex-shrink: 0; display: flex; flex-direction: column; gap: 5px;
+    }
+    .add-trigger-btn {
+      display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 8px;
+      border-radius: 7px; border: 1px dashed var(--border);
+      background: transparent; color: var(--text-muted);
+      font-size: 12px; cursor: pointer; text-align: left;
+    }
+    .add-trigger-btn:hover { background: var(--bg-hover); color: inherit; }
+
+    #add-my-form { display: none; flex-direction: column; gap: 5px; }
+    #add-my-form.open { display: flex; }
+
+    .add-row { display: flex; gap: 5px; align-items: center; }
+    .add-input {
+      flex: 1; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--accent);
+      background: var(--bg-card); color: inherit; font-size: 12px; font-family: inherit; outline: none;
+    }
+    .add-select {
+      width: 100%; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit; font-size: 12px; font-family: inherit; outline: none;
+    }
+    .add-select:focus { border-color: var(--accent); }
+
+    #timing-extra { display: none; flex-direction: column; gap: 5px; }
+    #timing-extra.open { display: flex; }
+    #deadline-input, #monthday-input {
+      width: 100%; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-hover); color: inherit; font-size: 12px; font-family: inherit; outline: none;
+    }
+    #deadline-input:focus, #monthday-input:focus { border-color: var(--accent); }
+
+    .add-confirm-btn {
+      width: 30px; height: 30px; flex-shrink: 0; border: none; border-radius: 7px;
+      background: var(--accent); color: #1e1e2e; cursor: pointer; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .add-confirm-btn:hover { opacity: 0.85; }
+
+    .empty-hint {
+      text-align: center; color: var(--text-muted);
+      font-size: 12px; padding: 22px 16px 14px; line-height: 1.6;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body class="dark">
+
+<!-- Шапка -->
+<div id="win-header">
+  <span id="win-icon">🧠</span>
+  <span id="win-name">Агент</span>
+  <span id="win-counter">0/0</span>
+  <button class="hdr-btn" id="settings-btn" title="Настройки">⚙</button>
+  <button class="hdr-btn" id="close-btn" title="Закрыть">✕</button>
+</div>
+
+<!-- ══════════ ПАНЕЛЬ «МОИ ЗАДАЧИ» ══════════ -->
+<div id="panel-my">
+  <div id="filter-row">
+    <button class="f-chip on" data-cat="today">📅 Сегодня</button>
+    <button class="f-chip on" data-cat="current">📋 Текущие</button>
+    <button class="f-chip"    data-cat="overdue">🔴 Просроченные</button>
+  </div>
+  <div id="task-list">
+    <div class="empty-hint">Загрузка...</div>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div id="settings-panel">
+  <div class="sg-title">Тип новых задач по умолчанию</div>
+  <div class="s-row" data-s="defaultTiming" data-v="none">
+    <div class="s-radio"></div>
+    <div><div class="s-label">📌 Бессрочная</div><div class="s-desc">Всегда отображается</div></div>
+  </div>
+  <div class="s-row" data-s="defaultTiming" data-v="today">
+    <div class="s-radio"></div>
+    <div><div class="s-label">📅 Только сегодня</div><div class="s-desc">Актуальна в день создания</div></div>
+  </div>
+  <div class="s-row" data-s="defaultTiming" data-v="deadline">
+    <div class="s-radio"></div>
+    <div><div class="s-label">⏰ До даты</div><div class="s-desc">Дедлайн — укажешь при добавлении</div></div>
+  </div>
+  <div class="s-row" data-s="defaultTiming" data-v="weekly">
+    <div class="s-radio"></div>
+    <div><div class="s-label">🔁 Дни недели</div><div class="s-desc">Появляется в выбранные дни</div></div>
+  </div>
+  <div class="s-row" data-s="defaultTiming" data-v="monthly">
+    <div class="s-radio"></div>
+    <div><div class="s-label">🗓 Числа месяца</div><div class="s-desc">Появляется в выбранные числа</div></div>
+  </div>
+</div>
+
+<!-- ── Форма «Мои задачи» ── -->
+<div id="add-my-area">
+  <button class="add-trigger-btn" id="add-my-btn">＋ Добавить задачу</button>
+  <div id="add-my-form">
+    <div class="add-row">
+      <input class="add-input" id="add-input" placeholder="Название задачи..." maxlength="120">
+      <button class="add-confirm-btn" id="add-confirm">✓</button>
+    </div>
+    <select class="add-select" id="timing-select">
+      <option value="none">📌 Бессрочная</option>
+      <option value="today">📅 Только сегодня</option>
+      <option value="deadline">⏰ До даты</option>
+      <option value="weekly">🔁 Дни недели</option>
+      <option value="monthly">🗓 Числа месяца</option>
+    </select>
+    <div id="timing-extra">
+      <input id="deadline-input" type="date" style="display:none">
+      <div class="wd-row" id="weekday-picker" style="display:none">
+        <button class="wd-btn" data-day="1">Пн</button><button class="wd-btn" data-day="2">Вт</button>
+        <button class="wd-btn" data-day="3">Ср</button><button class="wd-btn" data-day="4">Чт</button>
+        <button class="wd-btn" data-day="5">Пт</button><button class="wd-btn" data-day="6">Сб</button>
+        <button class="wd-btn" data-day="0">Вс</button>
+      </div>
+      <input id="monthday-input" type="text" placeholder="Числа через запятую: 1, 15, 28" style="display:none">
+    </div>
+  </div>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron')
+
+const params   = new URLSearchParams(location.search)
+const sphereId = params.get('sphere') || 'work'
+const name     = params.get('name')   || 'Агент'
+const icon     = params.get('icon')   || '🧠'
+
+document.getElementById('win-icon').textContent = icon
+document.getElementById('win-name').textContent = name
+
+// ── Тема ──────────────────────────────────────────────────────────────────
+;(function() {
+  try { const t = JSON.parse(localStorage.getItem('panel_assistant_v1')||'{}').theme; if(t) document.body.className=t } catch(e){}
+})()
+
+// ── Настройки ─────────────────────────────────────────────────────────────
+const SETTINGS_KEY = 'task_settings_v1'
+function loadSettings() {
+  try {
+    const all = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')
+    return Object.assign({ defaultTiming:'none', filterState:{today:true,current:true,overdue:false} }, all[sphereId]||{})
+  } catch(e) { return { defaultTiming:'none', filterState:{today:true,current:true,overdue:false} } }
+}
+function saveSettings(s) {
+  try { const all=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); all[sphereId]=s; localStorage.setItem(SETTINGS_KEY,JSON.stringify(all)) } catch(e){}
+}
+let ss = loadSettings()
+let filterState = ss.filterState
+
+// ── Вспомогательные ───────────────────────────────────────────────────────
+function todayStr() { return new Date().toISOString().slice(0,10) }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+const WD = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб']
+
+function getCategory(task) {
+  const t=task.timing; if(!t||t.type==='none') return 'current'
+  const today=todayStr(), wd=new Date().getDay(), md=new Date().getDate()
+  if(t.type==='deadline') { if(t.deadline<today)return'overdue'; if(t.deadline===today)return'today'; return'current' }
+  if(t.type==='today')   return t.date===today?'today':null
+  if(t.type==='weekly')  return (t.weekdays||[]).includes(wd)?'today':'current'
+  if(t.type==='monthly') return (t.monthdays||[]).includes(md)?'today':'current'
+  return 'current'
+}
+
+function deadlineBadge(dl) {
+  const diff=Math.ceil((new Date(dl)-new Date(todayStr()))/86400000), fmt=dl.slice(5).replace('-','/')
+  if(diff<0)  return `<span class="dl-over">🔴 ${fmt} просрочено</span>`
+  if(diff===0)return `<span class="dl-urgent">🟠 сегодня крайний</span>`
+  if(diff<=3) return `<span class="dl-soon">🟡 через ${diff} дн.</span>`
+  return `<span class="dl-ok">📅 до ${fmt}</span>`
+}
+
+function timingLabel(t) {
+  if(!t||t.type==='none') return ''
+  if(t.type==='today')    return '📅 только сегодня'
+  if(t.type==='deadline') return deadlineBadge(t.deadline)
+  if(t.type==='weekly')   return `🔁 ${(t.weekdays||[]).map(d=>WD[d]).join(', ')}`
+  if(t.type==='monthly')  return `🗓 ${(t.monthdays||[]).join(', ')} числа`
+  return ''
+}
+
+// ══════════════════════════════════════════════════════════
+// ── МОИ ЗАДАЧИ ────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════
+
+let tasks = []
+let editingId = null
+
+function updateCounter() {
+  const vis=tasks.filter(t=>{const c=getCategory(t);return c&&filterState[c]})
+  const done=vis.filter(t=>t.done).length
+  document.getElementById('win-counter').textContent=`${done}/${vis.length}`
+}
+
+function renderTasks() {
+  updateCounter()
+  const list = document.getElementById('task-list')
+  list.innerHTML = ''
+
+  const groups = {today:[],current:[],overdue:[]}
+  tasks.forEach(t => { const c=getCategory(t); if(c&&filterState[c]) groups[c].push(t) })
+  const total = groups.today.length+groups.current.length+groups.overdue.length
+
+  if(total===0) {
+    const anyOn=Object.values(filterState).some(Boolean)
+    list.innerHTML=`<div class="empty-hint">${anyOn?'Нет задач в выбранных категориях<br>Добавь задачу ниже ↓':'Выбери хотя бы одну категорию<br>чтобы увидеть задачи'}</div>`
+    return
+  }
+
+  const actCount = Object.values(filterState).filter(Boolean).length
+  const LABELS = {today:'📅 Сегодня',current:'📋 Текущие',overdue:'🔴 Просроченные'}
+
+  ;['today','current','overdue'].forEach(cat => {
+    if(!filterState[cat]||!groups[cat].length) return
+    if(actCount>1) { const h=document.createElement('div'); h.className='section-hdr'; h.textContent=LABELS[cat]; list.appendChild(h) }
+    groups[cat].forEach(task => {
+      if(task.id===editingId) { list.appendChild(buildEditForm(task)); return }
+      const item=document.createElement('div')
+      item.className=`task-item${task.done?' done':''}`
+      const tl=timingLabel(task.timing)
+      item.innerHTML=`
+        <div class="task-cb">${task.done?'✓':''}</div>
+        <div class="task-body">
+          <div class="task-text">${escHtml(task.text)}${task.flag?' '+task.flag:''}</div>
+          ${tl?`<div class="task-timing">${tl}</div>`:''}
+        </div>
+        <div class="task-actions">
+          <button class="t-act edit-act" title="Редактировать">✏</button>
+          <button class="t-act del del-act" title="Удалить">✕</button>
+        </div>`
+      item.querySelector('.task-cb').addEventListener('click',e=>{e.stopPropagation();toggleTask(task.id)})
+      item.querySelector('.task-body').addEventListener('click',e=>{e.stopPropagation();toggleTask(task.id)})
+      item.querySelector('.edit-act').addEventListener('click',e=>{e.stopPropagation();editingId=task.id;renderTasks()})
+      item.querySelector('.del-act').addEventListener('click',e=>{e.stopPropagation();deleteTask(task.id)})
+      list.appendChild(item)
+    })
+  })
+}
+
+function buildEditForm(task) {
+  const wrap=document.createElement('div'); wrap.className='task-edit-row'
+  const tm=task.timing||{type:'none'}
+  const wdHTML=[1,2,3,4,5,6,0].map(day=>`<button class="wd-btn${tm.type==='weekly'&&(tm.weekdays||[]).includes(day)?' on':''}" data-day="${day}">${WD[day]}</button>`).join('')
+  wrap.innerHTML=`
+    <input class="edit-text-input" value="${escHtml(task.text)}" maxlength="120">
+    <select class="edit-timing-select">
+      <option value="none"     ${tm.type==='none'    ?'selected':''}>📌 Бессрочная</option>
+      <option value="today"    ${tm.type==='today'   ?'selected':''}>📅 Только сегодня</option>
+      <option value="deadline" ${tm.type==='deadline'?'selected':''}>⏰ До даты</option>
+      <option value="weekly"   ${tm.type==='weekly'  ?'selected':''}>🔁 Дни недели</option>
+      <option value="monthly"  ${tm.type==='monthly' ?'selected':''}>🗓 Числа месяца</option>
+    </select>
+    <div class="edit-timing-extra">
+      <input class="edit-deadline-input" type="date" value="${tm.deadline||''}" style="display:${tm.type==='deadline'?'':'none'}">
+      <div class="edit-weekday-picker wd-row" style="display:${tm.type==='weekly'?'':'none'}">${wdHTML}</div>
+      <input class="edit-monthday-input" type="text" placeholder="Числа: 1, 15, 28" value="${tm.type==='monthly'?(tm.monthdays||[]).join(', '):''}" style="display:${tm.type==='monthly'?'':'none'}">
+    </div>
+    <div class="edit-actions">
+      <button class="edit-save-btn">✓ Сохранить</button>
+      <button class="edit-cancel-btn">Отмена</button>
+    </div>`
+  const tSel=wrap.querySelector('.edit-timing-select'),dlInp=wrap.querySelector('.edit-deadline-input'),wdPkr=wrap.querySelector('.edit-weekday-picker'),mdInp=wrap.querySelector('.edit-monthday-input')
+  tSel.addEventListener('change',()=>{ dlInp.style.display=tSel.value==='deadline'?'':'none'; wdPkr.style.display=tSel.value==='weekly'?'':'none'; mdInp.style.display=tSel.value==='monthly'?'':'none' })
+  wrap.querySelectorAll('.wd-btn').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();b.classList.toggle('on')}))
+  wrap.querySelector('.edit-save-btn').addEventListener('click',async()=>{
+    const newText=wrap.querySelector('.edit-text-input').value.trim(); if(!newText)return
+    const t=tasks.find(t=>t.id===editingId); if(!t)return
+    t.text=newText
+    const type=tSel.value
+    if(type==='none') delete t.timing
+    else if(type==='today') t.timing={type:'today',date:todayStr()}
+    else if(type==='deadline'&&dlInp.value) t.timing={type:'deadline',deadline:dlInp.value}
+    else if(type==='weekly') { const d=[...wrap.querySelectorAll('.wd-btn.on')].map(b=>+b.dataset.day); if(d.length)t.timing={type:'weekly',weekdays:d} }
+    else if(type==='monthly') { const d=mdInp.value.split(/[,\s]+/).map(Number).filter(n=>n>=1&&n<=31); if(d.length)t.timing={type:'monthly',monthdays:d} }
+    editingId=null; renderTasks()
+    try{await ipcRenderer.invoke('tasks:save',{sphereId,tasks})}catch(e){}
+  })
+  wrap.querySelector('.edit-cancel-btn').addEventListener('click',()=>{editingId=null;renderTasks()})
+  setTimeout(()=>wrap.querySelector('.edit-text-input')?.focus(),30)
+  return wrap
+}
+
+async function loadTasks() {
+  try { const all=await ipcRenderer.invoke('tasks:load-all'); tasks=Array.isArray(all[sphereId])?all[sphereId]:[] } catch(e){tasks=[]}
+  renderTasks()
+}
+async function toggleTask(id) {
+  const t=tasks.find(t=>t.id===id); if(!t)return
+  const wasDone=t.done; t.done=!t.done; renderTasks()
+  if(!wasDone && t.done) {
+    try{await ipcRenderer.invoke('user-task:save-to-history',{sphereId,task:t})}catch(e){}
+  }
+  try{await ipcRenderer.invoke('tasks:save',{sphereId,tasks})}catch(e){}
+}
+async function deleteTask(id) {
+  tasks=tasks.filter(t=>t.id!==id); renderTasks()
+  try{await ipcRenderer.invoke('tasks:save',{sphereId,tasks})}catch(e){}
+}
+
+// Фильтр-чипы
+function syncChips(){document.querySelectorAll('.f-chip').forEach(c=>c.classList.toggle('on',!!filterState[c.dataset.cat]))}
+document.querySelectorAll('.f-chip').forEach(chip=>chip.addEventListener('click',()=>{
+  filterState[chip.dataset.cat]=!filterState[chip.dataset.cat]; ss.filterState=filterState; saveSettings(ss); syncChips(); renderTasks()
+}))
+syncChips()
+
+// Форма добавления
+const addMyBtn=document.getElementById('add-my-btn'), addMyForm=document.getElementById('add-my-form')
+const addInput=document.getElementById('add-input'), addConfirm=document.getElementById('add-confirm')
+const timingSel=document.getElementById('timing-select'), timingExtra=document.getElementById('timing-extra')
+const dlInp=document.getElementById('deadline-input'), wdPkr=document.getElementById('weekday-picker'), mdInp=document.getElementById('monthday-input')
+
+function updateTimingExtra(){
+  const v=timingSel.value
+  dlInp.style.display=v==='deadline'?'':'none'; wdPkr.style.display=v==='weekly'?'':'none'; mdInp.style.display=v==='monthly'?'':'none'
+  timingExtra.classList.toggle('open',['deadline','weekly','monthly'].includes(v))
+}
+timingSel.addEventListener('change',updateTimingExtra)
+document.querySelectorAll('#weekday-picker .wd-btn').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();b.classList.toggle('on')}))
+
+addMyBtn.addEventListener('click',()=>{
+  addMyBtn.style.display='none'; addMyForm.classList.add('open')
+  timingSel.value=ss.defaultTiming||'none'
+  const d=new Date();d.setDate(d.getDate()+1);dlInp.value=d.toISOString().slice(0,10)
+  updateTimingExtra(); addInput.focus()
+})
+
+function getTimingObject(){
+  const v=timingSel.value; if(v==='none')return null; if(v==='today')return{type:'today',date:todayStr()}
+  if(v==='deadline')return dlInp.value?{type:'deadline',deadline:dlInp.value}:null
+  if(v==='weekly'){const d=[...document.querySelectorAll('#weekday-picker .wd-btn.on')].map(b=>+b.dataset.day);return d.length?{type:'weekly',weekdays:d}:null}
+  if(v==='monthly'){const d=mdInp.value.split(/[,\s]+/).map(Number).filter(n=>n>=1&&n<=31);return d.length?{type:'monthly',monthdays:d}:null}
+  return null
+}
+
+async function confirmAddTask(){
+  const text=addInput.value.trim(); if(!text){cancelAddTask();return}
+  const timing=getTimingObject(), newTask={id:Date.now().toString(),text,done:false}
+  if(timing)newTask.timing=timing; tasks.push(newTask)
+  addInput.value=''; document.querySelectorAll('#weekday-picker .wd-btn').forEach(b=>b.classList.remove('on')); mdInp.value=''
+  addMyForm.classList.remove('open'); addMyBtn.style.display=''; renderTasks()
+  try{await ipcRenderer.invoke('tasks:save',{sphereId,tasks})}catch(e){}
+}
+function cancelAddTask(){addInput.value='';addMyForm.classList.remove('open');addMyBtn.style.display=''}
+
+addConfirm.addEventListener('click',confirmAddTask)
+addInput.addEventListener('keydown',e=>{if(e.key==='Enter')confirmAddTask();if(e.key==='Escape')cancelAddTask()})
+
+ipcRenderer.on('tasks:updated',(_,{sphereId:sid,tasks:upd})=>{if(sid!==sphereId)return;tasks=upd;renderTasks()})
+
+// ══════════════════════════════════════════════════════════
+// ── НАСТРОЙКИ ─────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════
+
+const settingsBtn=document.getElementById('settings-btn'), settingsPanel=document.getElementById('settings-panel')
+const taskListEl=document.getElementById('task-list'), filterRowEl=document.getElementById('filter-row')
+
+function closeSettings(){
+  settingsPanel.classList.remove('open'); settingsBtn.classList.remove('active')
+  taskListEl.style.display=''; filterRowEl.style.display=''
+}
+
+function syncSettingsUI(){document.querySelectorAll('.s-row').forEach(r=>r.classList.toggle('sel',ss[r.dataset.s]===r.dataset.v))}
+
+settingsBtn.addEventListener('click',()=>{
+  const open=settingsPanel.classList.toggle('open')
+  settingsBtn.classList.toggle('active',open)
+  taskListEl.style.display=open?'none':''; filterRowEl.style.display=open?'none':''
+  if(open) syncSettingsUI()
+})
+
+document.querySelectorAll('.s-row').forEach(row=>row.addEventListener('click',()=>{
+  ss[row.dataset.s]=row.dataset.v; saveSettings(ss)
+  if(row.dataset.s==='defaultTiming') { timingSel.value=row.dataset.v; updateTimingExtra() }
+  syncSettingsUI()
+}))
+
+// ══════════════════════════════════════════════════════════
+// ── ОБЩЕЕ ─────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════
+
+document.getElementById('close-btn').addEventListener('click',()=>ipcRenderer.send('agent-window:close'))
+
+loadTasks()
+</script>
+</body>
+</html>
