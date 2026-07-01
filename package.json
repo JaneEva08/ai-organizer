@@ -4,7 +4,7 @@
   "description": "Личный органайзер с AI-ассистентом на базе Electron",
   "main": "src/main/index.js",
   "author": "Evgeniya",
-  "homepage": "https://github.com/your-username/ai-organizer",
+  "homepage": "https://github.com/JaneEva08/ai-organizer",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",

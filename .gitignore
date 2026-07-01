@@ -10,4 +10,5 @@ test-portable/
 test-results/
 .verify-shots/
 *.blockmap
+CLm04*.pdf
 
