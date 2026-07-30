@@ -24,7 +24,7 @@ assets/            # Иконки, звуки
 build/             # Иконки для electron-builder (icon.ico/.png/.svg)
 docs/              # brief.md, design.md, architecture.md, dev-log.md, next-steps.md, screenshots/
 data/              # Локальные данные пользователя (не в git) — задачи, память ассистента, настройки
-final-project/     # README.md с полным описанием проекта по структуре курса (для сдачи ДЗ)
+final-project/     # README.md с полным описанием проекта
 scripts/           # build-icons.mjs, take-release-screenshots.mjs
 ```
 
